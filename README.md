@@ -3,11 +3,13 @@
 A job discovery and career intelligence platform for sustainability, ESG, carbon markets, CDR and climate roles worldwide.
 It finds jobs from permitted sources, verifies them, labels remote eligibility honestly (including "open to India"), and scores each job against your CV with a breakdown you can inspect.
 
-**Status: Phase 1 of 12 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
+**Status: Phases 1 and 3 complete** (auth was built before the dashboard because dashboard numbers are per user). See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
 
 | Works now | Not built yet |
 |---|---|
-| Backend with health checks (DB, pgvector, Redis, configured services) | Auth (Phase 3), CV upload (Phase 4), agents (Phase 5) |
+| Backend with health checks (DB, pgvector, Redis, configured services) | Dashboard charts (Phase 2), CV upload (Phase 4), agents (Phase 5) |
+| Sign up, log in, log out, delete account; httpOnly session cookie, CSRF guard, rate limiting, audit log | |
+| Settings: name, AI-processing consent, matching weights (must total 100), account deletion | |
 | Full 26-table data model with migration | Job connectors (Phase 6), verification and matching (Phase 7) |
 | Source registry: 51 sources with honest status and reasons | Companies, recruiters, tracker, toolkit, notifications, admin actions |
 | Frontend shell: landing page, all 12 sections, light and dark mode, mobile menu | Pages for unbuilt features say so plainly and show no fake data |
@@ -44,7 +46,7 @@ uv run uvicorn app.main:app --reload --port 8000
 
 # Frontend (new terminal)
 cd frontend
-cp .env.example .env.local
+cp .env.example .env.local   # BACKEND_URL=http://localhost:8000
 npm install
 npm run dev
 ```
@@ -54,6 +56,8 @@ npm run dev
 ```bash
 cd backend && uv run pytest && uv run ruff check app tests
 cd frontend && npm run lint && npm run build
+# browser end-to-end test (needs both apps running)
+cd frontend && npm run test:e2e
 ```
 
 ## Credentials

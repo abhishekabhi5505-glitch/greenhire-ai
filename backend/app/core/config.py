@@ -20,9 +20,13 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
 
     # Auth (built-in JWT auth; Supabase is optional and replaces it when configured)
-    jwt_secret: SecretStr = SecretStr("dev-only-change-me")
+    jwt_secret: SecretStr = SecretStr("dev-only-insecure-secret-change-me-in-env")
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 60 * 24
+    auth_cookie_name: str = "gh_session"
+    # Emails that are given the admin role when they register (comma separated in env as JSON list)
+    admin_emails: list[str] = Field(default_factory=list)
+    auth_rate_limit_per_minute: int = 10
     supabase_url: str | None = None
     supabase_anon_key: SecretStr | None = None
     supabase_jwt_secret: SecretStr | None = None
@@ -59,6 +63,11 @@ class Settings(BaseSettings):
     http_user_agent: str = "GreenHireBot/0.1 (+https://github.com/greenhire; respectful job discovery)"
     http_timeout_seconds: float = 20.0
     default_source_rate_limit_per_minute: int = 30
+
+    def model_post_init(self, context, /) -> None:
+        if self.environment == "production" and self.jwt_secret.get_secret_value() in ("", "dev-only-insecure-secret-change-me-in-env",
+                                                                                        "change-me"):
+            raise ValueError("JWT_SECRET must be set to a strong random value in production")
 
     @property
     def is_production(self) -> bool:

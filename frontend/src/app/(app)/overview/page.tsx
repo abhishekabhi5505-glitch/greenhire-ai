@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { NotBuiltYet } from "@/components/not-built";
+import { useUser } from "@/lib/auth";
 
 const INTEGRATION_LABEL: Record<string, string> = {
   anthropic: "Anthropic Claude", tavily: "Tavily search", serpapi: "SerpAPI (Google Jobs)", reliefweb: "ReliefWeb appname",
@@ -15,6 +16,7 @@ const INTEGRATION_LABEL: Record<string, string> = {
 };
 
 export default function OverviewPage() {
+  const { user } = useUser();
   const health = useSWR<Health>("/health", fetcher);
   const sources = useSWR<Source[]>("/sources", fetcher);
   const live = sources.data?.filter((s) => s.status === "fully_integrated" || s.status === "partially_integrated").length ?? 0;
@@ -36,7 +38,7 @@ export default function OverviewPage() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>Job sources</CardTitle><Link href="/admin" className="text-xs text-primary">View registry</Link></CardHeader>
+          <CardHeader><CardTitle>Job sources</CardTitle>{user?.role === "admin" && <Link href="/admin" className="text-xs text-primary">View registry</Link>}</CardHeader>
           <CardContent>
             <p className="text-3xl font-semibold">{sources.data ? live : "–"}<span className="text-base font-normal text-muted"> / {sources.data?.length ?? "–"}</span></p>
             <p className="mt-1 text-sm text-muted">sources currently able to return jobs</p>
