@@ -130,11 +130,35 @@ Remote agent rules: `india_eligible` is `true` only when the posting says worldw
 
 **How the match score works.** Each of the six parts is scored from 0 to 100, using only what the posting and the profile actually say. Parts that can't be judged are left out, and the remaining weights are scaled up to cover the gap. When less than half of the weights can be judged, there's no overall score, only the parts. Weights come from `PATCH /me/preferences` (`scoring_weights`, which must add up to 100). Changing the weights or the profile recomputes stored scores. AI explanations and embeddings are not part of the score.
 
+## Phase 8: companies and recruiters
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/companies?q=&category=&hiring=&watch_list=&page=&page_size=` | user | Organisations with sector tags, open role counts (and how many are open to India), job board, and where they were found |
+| GET | `/companies/potential?profile_id=&limit=` | user | Potential Employers for your profile, with reasons and a suggested next step. Hiring organisations come first, then up to half as many with no open roles. `404` without a profile |
+| GET | `/companies/{id}` | user | Organisation, its open roles, published recruitment contacts, and `facts`: each researched fact with the page it came from and whether it was checked |
+| GET | `/recruiters?q=` | user | Published contacts only, each with `source_url` and `verification` |
+| POST | `/companies/sync` | admin | Adds the watch list, links stored jobs to organisations and reads contacts from postings. Audited |
+| POST | `/companies/research/run` | admin | `{limit}`. In the background: checks websites, finds careers pages and job boards. Audited |
+| POST | `/companies/{id}/research` | admin | Researches one organisation now |
+
+**Where company facts come from.**
+- The watch list in `app/integrations/watch_list.py` comes from the brief. It holds names, GreenHire's own sector tags, and starting websites marked "not checked".
+- A website counts as checked only when the page loads and shows the organisation's name. The description is the site's own meta description, stored with its URL.
+- A careers page or LinkedIn company page is stored only when the organisation's own website links to it.
+- A job board (Greenhouse, Lever or Ashby) is stored when the organisation's pages link to it and its public API answers. For Greenhouse, it is also stored when the API returns a board carrying the same name. Found boards are added to employer-board discovery automatically. Watch-list employers keep every role, and other employers keep only climate roles.
+- Robots.txt is respected. Sites that forbid bots are never loaded.
+
+**Recruiter rules.**
+- A contact is listed only when an employer published it, for now an email in a stored job posting.
+- A name is kept only when it is written right next to the email. Otherwise the contact is shown as the organisation's recruitment inbox.
+- Personal mailboxes are skipped. A LinkedIn profile is kept only when the same posting links it next to the contact.
+- GreenHire never contacts anyone.
+
 ## Planned (by phase)
 
 | Phase | Endpoints |
 |---|---|
-| 8 | `GET /companies`, `GET /companies/potential`, `GET /recruiters` |
 | 9 | `GET/POST/PATCH /applications`, `POST /toolkit/{tool}` |
 | 10 | `GET/POST/PATCH /schedules`, `GET /notifications`, `POST /notifications/{id}/read` |
 | 11 | `/admin/*` |

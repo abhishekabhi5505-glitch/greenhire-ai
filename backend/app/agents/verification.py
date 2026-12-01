@@ -90,7 +90,7 @@ def check_page(http: httpx.Client, url: str, title: str) -> dict:
         return {"status": None, "method": "skipped", "evidence": {
             "reason": "This site does not allow automated checks. Open the link to see if it is still open."}}
     if not http_mod.robots_allowed(http, url):
-        return {"status": None, "method": "skipped", "evidence": {"reason": "The site's robots.txt asks bots not to load this page."}}
+        return {"status": None, "method": "skipped", "evidence": {"reason": "The site's robots.txt disallows this page or could not be read, so it was not loaded."}}
     http_mod.pace(f"verify:{urlsplit(url).hostname}", 20)
     try:
         res = http.get(url, headers={"Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5"})

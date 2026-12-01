@@ -71,11 +71,15 @@ def run_source(db: Session, key: str, trigger: str = "manual", user_id=None, for
         connector = None
         try:
             with http_mod.client() as client:
-                connector = make_connector(spec, client, row.config or {})
+                config = dict(row.config or {})
+                if spec.kind == SourceKind.ats:
+                    config["boards"] = [*config.get("boards", []), *company_boards(db)]
+                connector = make_connector(spec, client, config)
                 for raw in connector.fetch(queries_for(spec, row)):
                     try:
                         with db.begin_nested():
-                            counts[ingest.ingest(db, row, raw, keep_non_climate=keep_all)] += 1
+                            counts[ingest.ingest(db, row, raw,
+                                                 keep_non_climate=keep_all and raw.company_is_climate)] += 1
                     except Exception as exc:  # noqa: BLE001 - one bad record must not lose the batch
                         counts["invalid"] += 1
                         run.warnings = [*run.warnings, f"Skipped a record: {type(exc).__name__}"][:20]
@@ -98,6 +102,15 @@ def run_source(db: Session, key: str, trigger: str = "manual", user_id=None, for
         row.status, row.status_reason = resolve_status(spec, row.consecutive_failures)
         result = {"source": key, "skipped": False, "run_id": str(run.id), "error": run.error, **counts}
     return result
+
+
+def company_boards(db: Session) -> list[dict]:
+    """Job boards the company research agent found. Watch-list employers count as climate employers; for the
+    rest only climate roles are kept."""
+    from app.models import Company
+    rows = db.scalars(select(Company).where(Company.ats_type.is_not(None), Company.ats_slug.is_not(None))).all()
+    return [{"ats": c.ats_type, "slug": c.ats_slug, "company": c.name, "climate": c.is_seed,
+             "sector": (c.categories or [None])[0]} for c in rows]
 
 
 def mark_unlisted(db: Session, source: JobSource, companies: list[str], run_started: datetime) -> int:

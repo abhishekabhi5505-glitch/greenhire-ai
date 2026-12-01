@@ -57,6 +57,12 @@ export function SourceRegistry() {
             const r = await send<{ duplicates_linked: number }>("/dedupe/run", "POST");
             setDedupeNote(`Linked ${r.duplicates_linked} duplicate listing${r.duplicates_linked === 1 ? "" : "s"}.`);
           }, "Duplicate check finished.")}>Link duplicate listings</Button>
+          <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => act("companies", async () => {
+            const r = await send<{ jobs_linked: number; contacts_added: number }>("/companies/sync", "POST");
+            setDedupeNote(`${r.jobs_linked} jobs linked to companies, ${r.contacts_added} published contacts added.`);
+          }, "Company database updated.")}>Update company database</Button>
+          <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => act("research", () => send("/companies/research/run", "POST", { limit: 30 }),
+            "Researching up to 30 companies in the background: websites, careers pages and job boards.")}>Research companies</Button>
         </div>
       </div>
       {notice && <p role="status" className={cn("text-sm", notice.bad ? "text-danger" : "text-muted")}>{notice.text} {!notice.bad && dedupeNote}</p>}

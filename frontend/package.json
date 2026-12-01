@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test:e2e": "node e2e/auth.e2e.js && node e2e/cv-profiles.e2e.js",
     "test:e2e:assistant": "node e2e/assistant.e2e.js",
-    "test:e2e:jobs": "node e2e/jobs.e2e.js"
+    "test:e2e:jobs": "node e2e/jobs.e2e.js",
+    "test:e2e:companies": "node e2e/companies.e2e.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
