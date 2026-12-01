@@ -21,6 +21,7 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
         {"key": r.key, "name": r.name, "kind": r.kind.value, "region": r.region, "status": r.status.value,
          "status_reason": r.status_reason, "enabled": r.enabled, "access_method": r.access_method,
          "credential_env_vars": r.credential_env_vars, "homepage_url": r.homepage_url,
+         "terms_notes": r.terms_notes, "last_run_at": r.last_run_at,
          "last_success_at": r.last_success_at, "last_error": r.last_error, "jobs_found_total": r.jobs_found_total}
         for r in rows
     ]
@@ -40,6 +41,7 @@ def toggle_source(key: str, body: SourceToggle, request: Request, admin: User = 
     if body.enabled and not usable:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Cannot enable: {row.status_reason}")
     row.enabled = body.enabled
+    row.config = {**(row.config or {}), "admin_set_enabled": True}
     audit(db, "admin.source_toggled", admin.id, request, entity_type="job_source", entity_id=key,
           enabled=body.enabled)
     db.commit()

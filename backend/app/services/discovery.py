@@ -1,0 +1,114 @@
+"""Run job sources: fetch through a connector, ingest, update the source's health, log an agent run."""
+import importlib
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.agents.runtime import agent_run
+from app.integrations import http as http_mod
+from app.integrations.catalog import SOURCES_BY_KEY, SourceSpec
+from app.integrations.sources.base import CLIMATE_QUERIES, Connector, ConnectorError, NotConfigured
+from app.integrations.status import resolve_status
+from app.models import JobSource
+from app.models.enums import SourceKind, SourceStatus
+from app.services import ingest
+
+USABLE = (SourceStatus.fully_integrated, SourceStatus.partially_integrated, SourceStatus.temporarily_failing)
+# Paid or quota-limited providers get short query lists.
+QUERIES: dict[str, list[str]] = {
+    "google_jobs": ["carbon analyst", "ESG analyst", "sustainability analyst", "MRV specialist"],
+    "adzuna": ["carbon", "ESG", "sustainability", "climate", "MRV"],
+    "himalayas": ["carbon", "sustainability", "ESG", "climate"],
+    "tavily": ["carbon analyst", "MRV", "ESG analyst"],
+}
+SEARCH_QUERIES = ["carbon", "climate", "sustainability"]
+
+
+class SourceUnavailable(Exception):
+    pass
+
+
+def make_connector(spec: SourceSpec, client, config: dict) -> Connector:
+    module, _, cls = spec.connector.rpartition(".")
+    return getattr(importlib.import_module(module), cls)(spec, client, config)
+
+
+def queries_for(spec: SourceSpec, row: JobSource) -> list[str]:
+    if row.config and row.config.get("queries"):
+        return list(row.config["queries"])
+    if spec.key in QUERIES:
+        return QUERIES[spec.key]
+    if spec.kind in (SourceKind.search, SourceKind.career_page):
+        return SEARCH_QUERIES
+    return CLIMATE_QUERIES
+
+
+def min_interval(spec: SourceSpec) -> timedelta:
+    minutes = spec.min_interval_minutes
+    if spec.kind in (SourceKind.search, SourceKind.career_page):
+        minutes = max(minutes, 1440)  # search quotas: once a day
+    return timedelta(minutes=minutes)
+
+
+def run_source(db: Session, key: str, trigger: str = "manual", user_id=None, force: bool = False) -> dict:
+    spec = SOURCES_BY_KEY.get(key)
+    row = db.scalar(select(JobSource).where(JobSource.key == key))
+    if spec is None or row is None:
+        raise SourceUnavailable(f"Unknown source {key}")
+    if row.status not in USABLE:
+        raise SourceUnavailable(f"{spec.name}: {row.status_reason}")
+    if not row.enabled:
+        raise SourceUnavailable(f"{spec.name} is turned off")
+    now = datetime.now(UTC)
+    if not force and row.last_run_at and now - row.last_run_at < min_interval(spec):
+        nxt = row.last_run_at + min_interval(spec)
+        return {"source": key, "skipped": True, "reason": f"Ran recently. Next run allowed after {nxt.isoformat()}"}
+
+    counts = {"created": 0, "updated": 0, "unchanged": 0, "duplicate": 0, "not_climate": 0, "invalid": 0}
+    with agent_run(db, "discovery", trigger, user_id, {"source": key, "force": force}) as run:
+        keep_all = spec.kind == SourceKind.ats
+        connector = None
+        try:
+            with http_mod.client() as client:
+                connector = make_connector(spec, client, row.config or {})
+                for raw in connector.fetch(queries_for(spec, row)):
+                    try:
+                        with db.begin_nested():
+                            counts[ingest.ingest(db, row, raw, keep_non_climate=keep_all)] += 1
+                    except Exception as exc:  # noqa: BLE001 - one bad record must not lose the batch
+                        counts["invalid"] += 1
+                        run.warnings = [*run.warnings, f"Skipped a record: {type(exc).__name__}"][:20]
+        except (ConnectorError, NotConfigured) as exc:
+            run.error = str(exc)[:2000]
+        run.items_processed = sum(counts.values())
+        run.output_summary = {"source": key, **counts, "requests": connector.requests if connector else 0}
+        if connector and connector.warnings:
+            run.warnings = [*run.warnings, *connector.warnings][:20]
+        row.last_run_at = now
+        if run.error:
+            row.consecutive_failures = (row.consecutive_failures or 0) + 1
+            row.last_error, row.last_error_at = run.error, now
+        else:
+            row.consecutive_failures = 0
+            row.last_success_at = now
+            row.jobs_found_total = (row.jobs_found_total or 0) + counts["created"]
+        row.status, row.status_reason = resolve_status(spec, row.consecutive_failures)
+        result = {"source": key, "skipped": False, "run_id": str(run.id), "error": run.error, **counts}
+    return result
+
+
+def run_all(db: Session, trigger: str = "manual", user_id=None, force: bool = False,
+            kinds: tuple[SourceKind, ...] | None = None) -> list[dict]:
+    rows = db.scalars(select(JobSource).where(JobSource.enabled.is_(True), JobSource.status.in_(USABLE))
+                      .order_by(JobSource.key)).all()
+    out = []
+    for row in rows:
+        spec = SOURCES_BY_KEY.get(row.key)
+        if spec is None or (kinds and spec.kind not in kinds):
+            continue
+        try:
+            out.append(run_source(db, row.key, trigger, user_id, force))
+        except SourceUnavailable as exc:
+            out.append({"source": row.key, "skipped": True, "reason": str(exc)})
+    return out

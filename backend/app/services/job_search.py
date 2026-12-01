@@ -7,7 +7,7 @@ from app.models.enums import VerificationStatus, WorkArrangement
 from app.services.visibility import visible_jobs
 
 HIDDEN_STATUSES = (VerificationStatus.expired, VerificationStatus.removed)
-_DOC = func.to_tsvector("english", func.coalesce(Job.title, "") + " " + func.coalesce(Job.company_name, "") + " "
+DOC = func.to_tsvector("english", func.coalesce(Job.title, "") + " " + func.coalesce(Job.company_name, "") + " "
                         + func.coalesce(Job.description, ""))
 
 
@@ -15,13 +15,66 @@ def open_jobs():
     return and_(visible_jobs(), Job.verification_status.not_in(HIDDEN_STATUSES))
 
 
+def apply_filters(stmt, f: dict):
+    """f keys: q_node, categories, arrangements, scopes, india, countries, sources, levels, employment,
+    posted_days, salary_disclosed, statuses."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.models import JobSource
+    from app.services.boolean_query import to_tsquery
+    if f.get("q_node") is not None:
+        stmt = stmt.where(DOC.op("@@")(to_tsquery(f["q_node"])))
+    if f.get("categories"):
+        stmt = stmt.where(Job.categories.overlap(f["categories"]))
+    if f.get("arrangements"):
+        stmt = stmt.where(Job.work_arrangement.in_(f["arrangements"]))
+    if f.get("scopes"):
+        stmt = stmt.where(Job.remote_scope.in_(f["scopes"]))
+    if f.get("india"):
+        stmt = stmt.where(Job.india_eligible.is_(True))
+    if f.get("countries"):
+        stmt = stmt.where(or_(Job.country_codes.overlap(f["countries"]), Job.eligible_countries.overlap(f["countries"])))
+    if f.get("sources"):
+        stmt = stmt.where(Job.source_id.in_(select(JobSource.id).where(JobSource.key.in_(f["sources"]))))
+    if f.get("levels"):
+        stmt = stmt.where(Job.experience_level.in_(f["levels"]))
+    if f.get("employment"):
+        stmt = stmt.where(Job.employment_type.in_(f["employment"]))
+    if f.get("posted_days"):
+        since = datetime.now(UTC) - timedelta(days=f["posted_days"])
+        stmt = stmt.where(func.coalesce(Job.posted_at, Job.discovered_at) >= since)
+    if f.get("salary_disclosed"):
+        stmt = stmt.where(Job.salary_source == "disclosed")
+    if f.get("statuses"):
+        stmt = stmt.where(Job.verification_status.in_(f["statuses"]))
+    return stmt
+
+
+def search_page(db: Session, f: dict, sort: str = "newest", page: int = 1, page_size: int = 20):
+    from app.services.boolean_query import to_tsquery
+    base = select(Job).where(visible_jobs())
+    if not f.get("statuses"):
+        base = base.where(Job.verification_status.not_in(HIDDEN_STATUSES))
+    stmt = apply_filters(base, f)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    newest = [func.coalesce(Job.posted_at, Job.discovered_at).desc(), Job.id]
+    if sort == "relevance" and f.get("q_node") is not None:
+        order = [func.ts_rank(DOC, to_tsquery(f["q_node"])).desc(), *newest]
+    elif sort == "relevance":
+        order = [Job.relevance_score.desc().nulls_last(), *newest]
+    else:
+        order = newest
+    rows = db.scalars(stmt.order_by(*order).offset((page - 1) * page_size).limit(page_size)).all()
+    return rows, total
+
+
 def search(db: Session, q: str | None = None, categories: list[str] | None = None, remote_only: bool = False,
            india_eligible: bool = False, limit: int = 10) -> tuple[list[Job], int]:
     stmt = select(Job).where(open_jobs())
     if q and q.strip():
         tsq = func.websearch_to_tsquery("english", q.strip())
-        stmt = stmt.where(or_(_DOC.op("@@")(tsq), Job.title.ilike(f"%{q.strip()[:100]}%")))
-        order = [func.ts_rank(_DOC, tsq).desc(), Job.posted_at.desc().nulls_last()]
+        stmt = stmt.where(or_(DOC.op("@@")(tsq), Job.title.ilike(f"%{q.strip()[:100]}%")))
+        order = [func.ts_rank(DOC, tsq).desc(), Job.posted_at.desc().nulls_last()]
     else:
         order = [Job.posted_at.desc().nulls_last(), Job.discovered_at.desc()]
     if categories:

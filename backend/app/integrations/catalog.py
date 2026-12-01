@@ -26,6 +26,9 @@ class SourceSpec:
     site_filter: str | None = None  # domain used for search-provider site: queries
     rate_limit_per_minute: int = 30
     tags: tuple[str, ...] = field(default_factory=tuple)
+    terms_notes: str | None = None  # what the provider's terms ask of us
+    default_enabled: bool = True  # False when the terms need an owner decision before use
+    min_interval_minutes: int = 60  # never run this source more often than this
 
 
 NO_API = "No public jobs API for third parties; terms of service prohibit automated scraping."
@@ -38,22 +41,32 @@ SOURCES: list[SourceSpec] = [
     # ---- Aggregators with official, open APIs or feeds -------------------------------------------------
     SourceSpec("remoteok", "Remote OK", SourceKind.api, "global", "https://remoteok.com",
                "Official public JSON API (attribution link required)", rate_limit_per_minute=6,
-               connector="app.integrations.sources.remoteok.RemoteOKConnector"),
+               connector="app.integrations.sources.remoteok.RemoteOKConnector",
+               terms_notes="Link back to the Remote OK job URL (followed, no nofollow) and name Remote OK as the "
+                           "source. Do not use the Remote OK logo."),
     SourceSpec("weworkremotely", "We Work Remotely", SourceKind.rss, "global", "https://weworkremotely.com",
                "Official category RSS feeds", rate_limit_per_minute=10,
-               connector="app.integrations.sources.weworkremotely.WWRConnector"),
+               connector="app.integrations.sources.weworkremotely.WWRConnector",
+               terms_notes="Public RSS feeds. Link to the original posting and credit We Work Remotely."),
     SourceSpec("remotive", "Remotive", SourceKind.api, "global", "https://remotive.com",
                "Official public API (max ~4 requests/day recommended, attribution required)",
-               rate_limit_per_minute=2, connector="app.integrations.sources.remotive.RemotiveConnector"),
+               rate_limit_per_minute=2, connector="app.integrations.sources.remotive.RemotiveConnector",
+               min_interval_minutes=360, default_enabled=False,
+               terms_notes="Max ~4 calls a day; link back and credit Remotive; jobs are delayed 24h. Their terms "
+                           "forbid showing Remotive jobs to collect sign-ups, and GreenHire requires a login, so this "
+                           "source is off until the owner decides it is fine for personal use."),
     SourceSpec("himalayas", "Himalayas", SourceKind.api, "global", "https://himalayas.app",
-               "Official public jobs API", rate_limit_per_minute=10,
-               connector="app.integrations.sources.himalayas.HimalayasConnector"),
+               "Official public jobs API (search endpoint)", rate_limit_per_minute=10,
+               connector="app.integrations.sources.himalayas.HimalayasConnector",
+               terms_notes="Public API. Link to the original posting and credit Himalayas."),
     SourceSpec("jobicy", "Jobicy", SourceKind.api, "global", "https://jobicy.com",
                "Official public remote-jobs API", rate_limit_per_minute=6,
-               connector="app.integrations.sources.jobicy.JobicyConnector"),
+               connector="app.integrations.sources.jobicy.JobicyConnector",
+               terms_notes="Credit Jobicy with a direct link; apply buttons must go to the original job URL."),
     SourceSpec("arbeitnow", "Arbeitnow", SourceKind.api, "global", "https://www.arbeitnow.com",
                "Official public job-board API (Europe focus)", rate_limit_per_minute=10,
-               connector="app.integrations.sources.arbeitnow.ArbeitnowConnector"),
+               connector="app.integrations.sources.arbeitnow.ArbeitnowConnector",
+               terms_notes="Free public API, do not abuse, link back appreciated. Commercial use needs their OK."),
     SourceSpec("reliefweb", "ReliefWeb", SourceKind.api, "global", "https://reliefweb.int/jobs",
                "Official API v2; requires a pre-approved appname from ReliefWeb",
                credential_env_vars=("RELIEFWEB_APPNAME",),

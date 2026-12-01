@@ -26,7 +26,10 @@
 | `app/models/` | 26 tables, see DATABASE_SCHEMA.md |
 | `app/integrations/catalog.py` | The source registry: every source, its access method, required credentials and why blocked sources are blocked |
 | `app/integrations/status.py` | Computes each source's status from code + env. A source is never "integrated" unless its connector exists and its keys are set |
-| `app/integrations/sources/` | One connector per source, all implementing the same `fetch(query) -> list[RawJob]` interface (Phase 6) |
+| `app/integrations/sources/` | One connector per source, all implementing `fetch(query) -> list[RawJob]`. Shared HTTP client with a named user agent, timeouts, Redis pacing per host and robots.txt checks (`integrations/http.py`) |
+| `app/services/ingest.py` | Normalises URLs and titles, hashes content, skips non-climate jobs from general boards, upserts with change history and links exact duplicates |
+| `app/services/discovery.py` | Runs sources (all or chosen), respects minimum intervals, records source health and an `agent_runs` row per source |
+| `app/services/boolean_query.py` | Parses Boolean search into a Postgres `tsquery` |
 | `app/agents/` | The eight agents (Phase 5) |
 | `app/services/` | Business logic used by routes, agents and workers |
 | `app/workers/` | Celery app and tasks (Phase 10) |
@@ -35,7 +38,7 @@
 
 | Agent | Inputs | Output | Uses Claude? |
 |---|---|---|---|
-| 1. Global Job Discovery | Queries, categories, enabled sources | Normalised `RawJob` rows upserted into `jobs` | Only to extract fields from unstructured career pages |
+| 1. Global Job Discovery (`services/discovery.py`, built) | Queries, categories, enabled sources | Normalised `RawJob` rows upserted into `jobs` | Only to extract fields from unstructured career pages |
 | 2. Carbon & Sustainability Specialist (`agents/specialist.py`, built) | Job text | `categories`, `relevance_score`, recognised standards (VM0042, ISO 14064, BRSR, CSRD…), the phrases behind each tag | No. Rules + taxonomy |
 | 3. Remote Job Specialist (`agents/remote.py`, built) | Location text, description | `work_arrangement`, `remote_scope`, `eligible_countries/regions`, `india_eligible` (true / false / null = unclear), evidence sentence | No. Conservative rules |
 | 4. Job Verification | Job URL, apply URL | `job_verifications` row with HTTP status, signals and status | No |

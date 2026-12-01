@@ -95,11 +95,24 @@ How the assistant stays honest:
 
 Remote agent rules: `india_eligible` is `true` only when the posting says worldwide or names India (or the job is located in India), `false` only when it restricts to places that exclude India, and `null` otherwise (including APAC/Asia restrictions and onsite jobs abroad that offer visa sponsorship). `eligibility_evidence` quotes the sentence it used.
 
+## Phase 6: jobs and discovery
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/jobs` | user | Filters: `q` (Boolean), `category`*, `arrangement`*, `remote_scope`*, `india_eligible`, `country`*, `source`*, `level`*, `employment`*, `posted_within_days`, `salary_disclosed`, `status`*, `sort` (`newest` or `relevance`), `page`, `page_size` (max 100). `*` = repeatable. Returns `{items, total, page, page_size, highlight}`. A bad query returns `422` with a plain explanation |
+| GET | `/jobs/facets` | user | Counts by category, arrangement and source, plus totals, for the filter menus |
+| GET | `/jobs/{id}` | user | Full job with description, label evidence (`eligibility_evidence`, `category_evidence`), change history and `also_listed_on` (exact duplicates from other sources) |
+| POST | `/discovery/run` | admin | `{sources: [], force: false}`. Empty list = every enabled source. Runs in the background (`202`); each source is logged as an `agent_runs` row (`agent=discovery`). Without `force`, a source is skipped if it ran inside its minimum interval (search and career-page sources: once a day). Audited |
+| PATCH | `/sources/{key}` | admin | `{enabled}`. Sources that are unavailable or waiting for keys cannot be enabled (`409`). Audited |
+
+**Boolean search.** `AND`, `OR`, `NOT` or a leading `-`, brackets and `"exact phrases"`. Words side by side are joined with AND. Example: `carbon AND (MRV OR "soil carbon") -senior`. It compiles to Postgres full-text search, so plurals and word endings match (`market` finds `markets`).
+
+**What discovery stores.** Only jobs from permitted sources (see the source registry). Jobs from general boards are kept only when the Specialist agent says they are climate roles. Each job keeps its source URL. Re-seeing a job updates it and records a history row; the same posting from two sources is linked, not duplicated. Salaries are stored only when the posting states them (Adzuna's predicted salaries are dropped).
+
 ## Planned (by phase)
 
 | Phase | Endpoints |
 |---|---|
-| 6 | `GET /jobs` (filters + Boolean `q`), `GET /jobs/{id}`, `POST /discovery/run`, `PATCH /sources/{key}` (admin) |
 | 7 | `POST /jobs/{id}/verify`, `GET /jobs/{id}/match`, `PUT /me/weights` |
 | 8 | `GET /companies`, `GET /companies/potential`, `GET /recruiters` |
 | 9 | `GET/POST/PATCH /applications`, `POST /toolkit/{tool}` |

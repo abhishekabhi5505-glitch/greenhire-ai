@@ -4,6 +4,7 @@ export interface Source {
   key: string; name: string; kind: string; region: string; status: SourceStatus; status_reason: string | null;
   enabled: boolean; access_method: string | null; credential_env_vars: string[]; homepage_url: string | null;
   last_success_at: string | null; last_error: string | null; jobs_found_total: number;
+  terms_notes: string | null; last_run_at: string | null;
 }
 
 export interface Health {
@@ -65,4 +66,27 @@ export interface SkillGapRow { skill: string; jobs: number; share: number; examp
 export interface SkillGaps {
   profile_id: string; jobs_considered: number; sectors: string[]; gaps: SkillGapRow[]; strengths: SkillGapRow[];
   role_search_suggestions: string[]; note: string;
+}
+
+export interface JobSourceRef { key: string; name: string; homepage_url: string | null; kind: string; follow_link: boolean }
+export interface JobItem {
+  id: string; title: string; company: string; url: string; source_url: string; location: string;
+  work_arrangement: string; remote_scope: string; india_eligible: "yes" | "no" | "unclear"; eligibility_evidence: string | null;
+  categories: string[]; skills: string[]; experience_level: string; salary: string; posted_at: string; deadline: string;
+  verification_status: string; source: JobSourceRef | null; description_excerpt?: string | null; discovered_at?: string;
+}
+export interface JobsPage { items: JobItem[]; total: number; page: number; page_size: number; highlight: string[] }
+export interface JobFacets {
+  total: number; india_eligible: number; categories: { key: string; count: number }[];
+  arrangements: { key: string; count: number }[]; sources: { key: string; name: string; count: number }[];
+}
+export interface JobDetail extends JobItem {
+  description: string | null; terms_notes: string | null; employment_type: string; experience_min_years: number | null;
+  eligible_countries: string[]; eligible_regions: string[]; country_codes: string[]; relevance_score: number | null;
+  category_evidence: Record<string, string[]>; last_checked_at: string | null; company_logo_url: string | null;
+  history: { changed_at: string; type: string; fields: string[] }[]; also_listed_on: { source: string; url: string }[];
+}
+export interface JobFit {
+  matched_skills: string[]; missing_skills: string[]; note: string;
+  checklist: { status: "ok" | "warn" | "info"; item: string; detail: string }[];
 }
