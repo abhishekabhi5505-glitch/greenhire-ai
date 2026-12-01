@@ -3,11 +3,13 @@
 A job discovery and career intelligence platform for sustainability, ESG, carbon markets, CDR and climate roles worldwide.
 It finds jobs from permitted sources, verifies them, labels remote eligibility honestly (including "open to India"), and scores each job against your CV with a breakdown you can inspect.
 
-**Status: Phases 1 to 4 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
+**Status: Phases 1 to 5 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
 
 | Works now | Not built yet |
 |---|---|
-| Backend with health checks (DB, pgvector, Redis, configured services) | Agents (Phase 5) |
+| Backend with health checks (DB, pgvector, Redis, configured services) | |
+| Agents with a run log: Specialist (sector tags with evidence), Remote (where a job can be done from, incl. "open to India"), Career Intelligence (skill gaps from stored jobs), Application Assistant (fit checklist) | |
+| AI Career Assistant: answers only from GreenHire data with real links; plain search mode without a key | Claude answers need `ANTHROPIC_API_KEY`; profile use needs consent |
 | CV upload (PDF, DOCX, TXT) with file checks, private storage, delete | Claude parsing needs `ANTHROPIC_API_KEY` and your consent |
 | CV parsing with a climate/ESG skill taxonomy; every skill links to the CV line it came from | |
 | Profiles: build from a CV, edit everything, demo profile, default profile, delete | |
@@ -62,6 +64,7 @@ cd backend && uv run pytest && uv run ruff check app tests
 cd frontend && npm run lint && npm run build
 # browser end-to-end test (needs both apps running)
 cd frontend && npm run test:e2e   # auth, settings, CV upload and profile editor
+cd frontend && npm run test:e2e:assistant   # needs jobs in the DB (or ENVIRONMENT=test with fixture jobs)
 ```
 
 ## Credentials

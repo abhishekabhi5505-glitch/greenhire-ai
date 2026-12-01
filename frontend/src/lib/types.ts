@@ -55,3 +55,14 @@ export interface CVDetail extends CV {
   };
   text_preview: string | null;
 }
+
+export interface ChatCitation { job_id: string; title: string; company: string; url: string }
+export interface ChatReply {
+  reply: string; mode: "claude" | "rules"; citations: ChatCitation[]; tools_used: string[]; warnings: string[];
+  ai_consent: boolean; run_id: string;
+}
+export interface SkillGapRow { skill: string; jobs: number; share: number; examples: { id: string; title: string; company: string; url: string }[] }
+export interface SkillGaps {
+  profile_id: string; jobs_considered: number; sectors: string[]; gaps: SkillGapRow[]; strengths: SkillGapRow[];
+  role_search_suggestions: string[]; note: string;
+}

@@ -77,11 +77,28 @@ All endpoints need a signed-in user and only ever return that user's rows (other
 
 Parsing: the rules parser runs on the server. The Claude parser (`ANTHROPIC_MODEL`, default `claude-opus-5-5`) runs only when the user has given AI consent and `ANTHROPIC_API_KEY` is set; any skill Claude returns without supporting text in the CV is dropped. If Claude fails or refuses, the rules parser is used and `parse_method` says so. Skills listed only under interests are reported as `interest_terms` and not counted as skills.
 
+## Phase 5: agents and assistant
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/assistant/status` | user | `{ai_configured, ai_consent}` |
+| POST | `/assistant/chat` | user | `{messages: [{role, content}], profile_id?}`, last message from the user, up to 40 turns (the last 12 are used). Returns `{reply, mode, citations, tools_used, warnings, ai_consent, run_id}`. 60 messages an hour |
+| GET | `/agents/skill-gaps?profile_id=` | user | Skills requested by open jobs in the profile's sectors that the profile lacks, with example job links. Default profile if no id. `404` without a profile |
+| GET | `/agents/job-fit/{job_id}?profile_id=` | user | Matched and missing skills plus a checklist (India eligibility, experience, salary, deadline, verification). `404` for expired or removed jobs |
+| GET | `/agents/runs?agent=&limit=&all_users=` | user | Your agent runs. `all_users=true` only works for admins |
+| POST | `/agents/specialist/run`, `/agents/remote/run` | admin | Re-tag every stored job. Audited |
+
+How the assistant stays honest:
+- **Claude mode** (`ANTHROPIC_API_KEY` set): Claude can only see data through tools (`search_jobs`, `get_job`, `market_overview`, `source_status`, and with AI consent `my_profile`, `skill_gaps`, `job_fit`, `my_applications`). Without consent the profile tools are not offered and are refused if called. Any URL in the reply that no tool returned is replaced with "[link removed: not from GreenHire data]". At most 6 tool rounds per message.
+- **Search mode** (no key): keyword intent detection over the same functions. Nothing leaves the server.
+- Every chat is logged in `agent_runs` with mode, tools used and token count. Message text is not stored.
+
+Remote agent rules: `india_eligible` is `true` only when the posting says worldwide or names India (or the job is located in India), `false` only when it restricts to places that exclude India, and `null` otherwise (including APAC/Asia restrictions and onsite jobs abroad that offer visa sponsorship). `eligibility_evidence` quotes the sentence it used.
+
 ## Planned (by phase)
 
 | Phase | Endpoints |
 |---|---|
-| 5 | `POST /assistant/chat`, `GET /agents/runs` |
 | 6 | `GET /jobs` (filters + Boolean `q`), `GET /jobs/{id}`, `POST /discovery/run`, `PATCH /sources/{key}` (admin) |
 | 7 | `POST /jobs/{id}/verify`, `GET /jobs/{id}/match`, `PUT /me/weights` |
 | 8 | `GET /companies`, `GET /companies/potential`, `GET /recruiters` |
