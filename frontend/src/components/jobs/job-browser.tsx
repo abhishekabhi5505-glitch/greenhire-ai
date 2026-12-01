@@ -29,12 +29,15 @@ export function JobCard({ job }: { job: JobItem }) {
           <Link href={`/jobs/${job.id}`} className="font-medium hover:text-primary">{job.title}</Link>
           <p className="text-sm text-muted">{job.company} · {job.location}</p>
         </div>
-        <Badge tone={INDIA_TONE[job.india_eligible]}>{INDIA_LABEL[job.india_eligible]}</Badge>
+        <div className="flex items-center gap-1.5">
+          {job.match_score != null && <Badge tone={job.match_score >= 70 ? "success" : job.match_score >= 45 ? "info" : "neutral"}>Match {job.match_score}</Badge>}
+          <Badge tone={INDIA_TONE[job.india_eligible]}>{INDIA_LABEL[job.india_eligible]}</Badge>
+        </div>
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         <Badge>{ARRANGEMENT_LABEL[job.work_arrangement] ?? job.work_arrangement}</Badge>
         {job.categories.slice(0, 3).map((c) => <Badge key={c} tone="info">{CATEGORY_LABEL[c] ?? c}</Badge>)}
-        {job.verification_status !== "open_unverified" && <Badge tone="warning">{STATUS_LABEL[job.verification_status]}</Badge>}
+        {job.verification_status !== "open_unverified" && <Badge tone={job.verification_status === "verified_open" ? "success" : "warning"}>{STATUS_LABEL[job.verification_status]}</Badge>}
       </div>
       {job.description_excerpt && <p className="mt-2 line-clamp-2 text-sm text-muted">{job.description_excerpt}</p>}
       <p className="mt-2 text-xs text-muted">
@@ -107,12 +110,17 @@ export function JobBrowser({ preset = {} }: { preset?: JobPreset }) {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={salary} onChange={(e) => reset(setSalary)(e.target.checked)} />Salary disclosed</label>
         <select aria-label="Sort" className={`${selectCls} ml-auto`} value={sort} onChange={(e) => reset(setSort)(e.target.value)}>
           <option value="newest">Newest first</option><option value="relevance">Most relevant</option>
+          {data?.match_profile && <option value="match">Best match for me</option>}
         </select>
       </div>
 
       {error && <Card className="p-4 text-sm text-danger" role="alert">{(error as Error).message}</Card>}
       {!error && data && (
-        <p className="text-sm text-muted" aria-live="polite">{data.total} job{data.total === 1 ? "" : "s"}{isLoading ? " · updating…" : ""}</p>
+        <p className="text-sm text-muted" aria-live="polite">{data.total} job{data.total === 1 ? "" : "s"}{isLoading ? " · updating…" : ""}
+          {data.match_profile ? ` · match scores for “${data.match_profile.label}”` : ""}</p>
+      )}
+      {!error && data && !data.match_profile && (
+        <p className="text-xs text-muted"><Link className="underline" href="/toolkit">Add a profile</Link> to see a match score on every job.</p>
       )}
       {!error && data?.total === 0 && (
         <Card className="p-8 text-center text-sm text-muted">

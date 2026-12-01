@@ -41,8 +41,8 @@
 | 1. Global Job Discovery (`services/discovery.py`, built) | Queries, categories, enabled sources | Normalised `RawJob` rows upserted into `jobs` | Only to extract fields from unstructured career pages |
 | 2. Carbon & Sustainability Specialist (`agents/specialist.py`, built) | Job text | `categories`, `relevance_score`, recognised standards (VM0042, ISO 14064, BRSR, CSRD…), the phrases behind each tag | No. Rules + taxonomy |
 | 3. Remote Job Specialist (`agents/remote.py`, built) | Location text, description | `work_arrangement`, `remote_scope`, `eligible_countries/regions`, `india_eligible` (true / false / null = unclear), evidence sentence | No. Conservative rules |
-| 4. Job Verification | Job URL, apply URL | `job_verifications` row with HTTP status, signals and status | No |
-| 5. CV & Candidate Matching | Profile, job, weights | `job_matches` row with components, matching/missing skills | Optional explanation |
+| 4. Job Verification (`agents/verification.py`, built) | Job URL, apply URL, source listing time | `job_verifications` row with HTTP status, signals and status | No |
+| 5. CV & Candidate Matching (`services/matching.py`, built) | Profile, job, weights | `job_matches` row with six component scores, coverage, matching/missing skills | Not yet (explanations later, with consent) |
 | 6. Recruiter Discovery | Company | `recruiters` rows from public pages only, each with `source_url` | Extraction only |
 | 7. Career Intelligence (`agents/career.py`, built) | Profile + open jobs in DB | Skill demand and gaps with example job links, suggested searches | No (the assistant can summarise it) |
 | 8. Application Assistant (`agents/application.py`, fit check built; drafts in Phase 9) | Profile + job | Fit checklist now; drafts (CV, cover letter, emails, interview prep) in Phase 9. Never sends anything | Drafts only |

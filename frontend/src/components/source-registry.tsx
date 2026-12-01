@@ -16,9 +16,10 @@ export function SourceRegistry() {
   const { data, error, isLoading, mutate } = useSWR<Source[]>("/sources", fetcher);
   const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState("");
+  const [dedupeNote, setDedupeNote] = useState("");
 
   async function act(key: string, fn: () => Promise<unknown>, ok: string) {
-    setBusy(key); setNotice(null);
+    setBusy(key); setNotice(null); setDedupeNote("");
     try { await fn(); setNotice({ text: ok }); await mutate(); }
     catch (e) { setNotice({ text: (e as Error).message, bad: true }); }
     finally { setBusy(""); }
@@ -48,9 +49,17 @@ export function SourceRegistry() {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Input placeholder="Filter sources by name" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" />
-        <Button size="sm" className="ml-auto" disabled={!!busy} onClick={() => runDiscovery([])}><Play className="size-4" />Run discovery on all enabled sources</Button>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button size="sm" disabled={!!busy} onClick={() => runDiscovery([])}><Play className="size-4" />Run discovery on all enabled sources</Button>
+          <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => act("verify", () => send("/verification/run", "POST", { limit: 50 }),
+            "Checking up to 50 jobs that haven't been checked in 3 days. Results show on each job page.")}>Check if jobs are still open</Button>
+          <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => act("dedupe", async () => {
+            const r = await send<{ duplicates_linked: number }>("/dedupe/run", "POST");
+            setDedupeNote(`Linked ${r.duplicates_linked} duplicate listing${r.duplicates_linked === 1 ? "" : "s"}.`);
+          }, "Duplicate check finished.")}>Link duplicate listings</Button>
+        </div>
       </div>
-      {notice && <p role="status" className={cn("text-sm", notice.bad ? "text-danger" : "text-muted")}>{notice.text}</p>}
+      {notice && <p role="status" className={cn("text-sm", notice.bad ? "text-danger" : "text-muted")}>{notice.text} {!notice.bad && dedupeNote}</p>}
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted border-b border-border">

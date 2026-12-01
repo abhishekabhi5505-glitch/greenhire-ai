@@ -4,11 +4,15 @@
 * Every job is tagged by the Specialist and Remote agents. Jobs from general boards with no climate signal
   are skipped; jobs from climate employers' own boards are kept.
 * Re-seen jobs are updated in place and every change to a tracked field is written to job_history.
-* An exact copy already stored from another source (same normalised URL or same content) is linked with
-  duplicate_of_id and hidden from search. Fuzzy duplicate detection comes in Phase 7.
+* A copy already stored from another source is linked with duplicate_of_id and hidden from search. A copy is
+  the same normalised URL, the same content, or (across sources) the same company with a near-identical title
+  and no conflicting country.
+* last_seen_at records when the source last listed the job. Verification uses it as evidence.
 """
 import hashlib
 import re
+from datetime import UTC, datetime
+from difflib import SequenceMatcher
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from sqlalchemy import or_, select
@@ -33,6 +37,43 @@ def normalize_url(url: str) -> str:
 
 def normalize_title(t: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9+#]+", " ", t.lower()).split())
+
+
+GENDER_TAG = re.compile(r"\(?\b[mwfdx]\s*/\s*[mwfdx](\s*/\s*[mwfdx])?\b\)?|\(all genders\)|\(gn\)", re.IGNORECASE)
+COMPANY_SUFFIX = re.compile(r"\b(inc|llc|ltd|limited|gmbh|ag|sa|sas|bv|plc|pvt|private|co|corp|corporation|"
+                            r"company|group|holdings?)\b\.?", re.IGNORECASE)
+
+
+def normalize_company(name: str | None) -> str | None:
+    s = COMPANY_SUFFIX.sub(" ", (name or "").lower())
+    s = " ".join(re.sub(r"[^a-z0-9]+", " ", s).split())
+    return s or None
+
+
+def title_key(title: str) -> str:
+    return normalize_title(GENDER_TAG.sub(" ", title))
+
+
+def same_title(a: str, b: str) -> bool:
+    a, b = title_key(a), title_key(b)
+    return a == b or SequenceMatcher(None, a, b).ratio() >= 0.9
+
+
+def find_fuzzy_original(db: Session, job: Job) -> Job | None:
+    """Same company, near-identical title, from a different source, with no conflicting country."""
+    if not job.normalized_company or job.normalized_company == "not stated":
+        return None
+    candidates = db.scalars(select(Job).where(
+        Job.normalized_company == job.normalized_company, Job.source_id != job.source_id,
+        Job.duplicate_of_id.is_(None), Job.is_fixture.is_(False), Job.id != job.id)
+        .order_by(Job.discovered_at)).all()
+    for c in candidates:
+        if not same_title(c.title, job.title):
+            continue
+        if c.country_codes and job.country_codes and not set(c.country_codes) & set(job.country_codes):
+            continue
+        return c
+    return None
 
 
 def content_hash(title: str, company: str, location: str | None, description: str | None) -> str:
@@ -84,6 +125,8 @@ def ingest(db: Session, source: JobSource, raw: RawJob, keep_non_climate: bool =
     disclosed = bool(raw.salary_min or raw.salary_max)
     fields = {
         "title": title, "normalized_title": normalize_title(title), "company_name": raw.company_name[:300],
+        "normalized_company": normalize_company(raw.company_name),
+        "last_seen_at": datetime.now(UTC),
         "company_logo_url": (raw.company_logo_url or None) and raw.company_logo_url[:800],
         "location_raw": (raw.location_raw or None) and raw.location_raw[:500],
         "country_codes": sorted(loc_countries | set(where["eligible_countries"] if where["remote_scope"].value
@@ -115,6 +158,11 @@ def ingest(db: Session, source: JobSource, raw: RawJob, keep_non_climate: bool =
             changes["description"] = ["changed", "changed"]
         for k, v in fields.items():
             setattr(job, k, v)
+        if job.verification_status in (VerificationStatus.removed, VerificationStatus.expired) and \
+                job.deadline_at is None:
+            # Listed again by its source after being marked gone: back to open, checked again later.
+            job.verification_status = VerificationStatus.open_unverified
+            changes["verification_status"] = ["removed or expired", "listed again"]
         if changes:
             db.add(JobHistory(job_id=job.id, change_type="content", changes=changes))
             db.flush()
@@ -128,7 +176,28 @@ def ingest(db: Session, source: JobSource, raw: RawJob, keep_non_climate: bool =
                                               or_(Job.normalized_url == fields["normalized_url"],
                                                   Job.content_hash == fields["content_hash"]))
                          .order_by(Job.discovered_at).limit(1))
+    if original is None:
+        fuzzy = find_fuzzy_original(db, job)
+        original = fuzzy.id if fuzzy else None
     job.duplicate_of_id = original
     db.add(job)
     db.flush()
     return "duplicate" if original else "created"
+
+
+def dedupe_existing(db: Session) -> dict:
+    """Fill normalized_company for older rows and link fuzzy duplicates that slipped through. Oldest job wins."""
+    linked = 0
+    for job in db.scalars(select(Job).where(Job.normalized_company.is_(None))).all():
+        job.normalized_company = normalize_company(job.company_name)
+    db.flush()
+    for job in db.scalars(select(Job).where(Job.duplicate_of_id.is_(None), Job.is_fixture.is_(False))
+                          .order_by(Job.discovered_at.desc())).all():
+        original = find_fuzzy_original(db, job)
+        if original is not None and original.discovered_at <= job.discovered_at and original.duplicate_of_id is None:
+            job.duplicate_of_id = original.id
+            db.add(JobHistory(job_id=job.id, change_type="duplicate_linked",
+                              changes={"duplicate_of": [None, str(original.id)]}))
+            db.flush()
+            linked += 1
+    return {"duplicates_linked": linked}

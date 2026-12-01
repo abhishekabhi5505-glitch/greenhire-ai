@@ -81,6 +81,8 @@ def run_source(db: Session, key: str, trigger: str = "manual", user_id=None, for
                         run.warnings = [*run.warnings, f"Skipped a record: {type(exc).__name__}"][:20]
         except (ConnectorError, NotConfigured) as exc:
             run.error = str(exc)[:2000]
+        if connector is not None and not run.error and getattr(connector, "complete_companies", None):
+            counts["no_longer_listed"] = mark_unlisted(db, row, connector.complete_companies, now)
         run.items_processed = sum(counts.values())
         run.output_summary = {"source": key, **counts, "requests": connector.requests if connector else 0}
         if connector and connector.warnings:
@@ -96,6 +98,24 @@ def run_source(db: Session, key: str, trigger: str = "manual", user_id=None, for
         row.status, row.status_reason = resolve_status(spec, row.consecutive_failures)
         result = {"source": key, "skipped": False, "run_id": str(run.id), "error": run.error, **counts}
     return result
+
+
+def mark_unlisted(db: Session, source: JobSource, companies: list[str], run_started: datetime) -> int:
+    """An employer board API returns every open job. A job it no longer returns has been taken down."""
+    from app.models import Job, JobVerification
+    from app.models.enums import VerificationStatus
+    gone = db.scalars(select(Job).where(
+        Job.source_id == source.id, Job.company_name.in_(companies),
+        Job.verification_status.not_in((VerificationStatus.removed, VerificationStatus.expired)),
+        (Job.last_seen_at.is_(None)) | (Job.last_seen_at < run_started))).all()
+    for job in gone:
+        job.verification_status = VerificationStatus.removed
+        job.last_checked_at = run_started
+        db.add(JobVerification(job_id=job.id, method="source_api", result_status=VerificationStatus.removed,
+                               evidence={"reason": f"No longer listed on {job.company_name}'s job board API",
+                                         "source": source.key}, suspicious_flags=[]))
+    db.flush()
+    return len(gone)
 
 
 def run_all(db: Session, trigger: str = "manual", user_id=None, force: bool = False,

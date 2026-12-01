@@ -41,6 +41,20 @@ const countChange = async (p, ok) => { for (let i = 0; i < 60; i++) { const t = 
   await p.goto(BASE + '/toolkit/profiles'); await p.click('button:has-text("Add demo profile")'); await p.waitForURL(/profiles\/.+/);
   await p.goBack(); await p.goBack(); await p.waitForSelector('text=Apply on original site'); await p.waitForSelector('text=/You have|Not on your profile|Check|OK/');
   step('fit check runs once a profile exists');
+  await p.waitForSelector('text=Match score'); await p.waitForSelector('text=/\\/ 100 for/');
+  const score = await p.locator('span.text-3xl').first().innerText(); console.log('  match score:', score);
+  await p.click('button:has-text("Check now")'); await p.waitForSelector('text=/checked \\d/');
+  console.log('  check result:', (await p.locator('text=Is it still open?').locator('xpath=../..').innerText()).split('\n').slice(1, 4).join(' / '));
+  step('match breakdown shown and "Check now" stores a verification');
+  if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'p7-job-detail.png'), fullPage: true });
+
+  await p.goto(BASE + '/jobs'); await p.waitForSelector('text=/match scores for/');
+  await p.selectOption('[aria-label=Sort]', 'match'); await p.waitForTimeout(500);
+  await countChange(p, (n) => n > 0);
+  const badges = (await p.locator('text=/^Match \\d+$/').allInnerTexts()).map((t) => Number(t.split(' ')[1]));
+  if (badges.length < 2 || badges.some((b, i) => i && b > badges[i - 1])) throw new Error('jobs are not sorted by match: ' + badges);
+  step(`sorted by match: ${badges.slice(0, 5).join(', ')}…`);
+  if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'p7-jobs-match.png'), fullPage: false });
 
   const m = await (await b.newContext({ viewport: { width: 390, height: 844 }, storageState: await ctx.storageState() })).newPage();
   await m.goto(BASE + '/jobs'); await m.waitForSelector('text=/^\\d+ jobs?/');
@@ -53,7 +67,9 @@ const countChange = async (p, ok) => { for (let i = 0; i < 60; i++) { const t = 
     await a.click('button[type=submit]'); await a.waitForURL(/\/overview/);
     await a.goto(BASE + '/admin'); await a.waitForSelector('text=Run discovery on all enabled sources');
     await a.waitForSelector('text=/Last run:/'); await a.waitForSelector('text=Terms:');
-    step('admin sees discovery controls, last run and terms notes');
+    await a.waitForSelector('text=Check if jobs are still open'); await a.click('button:has-text("Link duplicate listings")');
+    await a.waitForSelector('text=/Linked \\d+ duplicate/');
+    step('admin sees discovery, verification and duplicate controls');
     if (SHOTS) await a.screenshot({ path: path.join(SHOTS, 'p6-admin.png'), fullPage: false });
   }
   console.log('page errors:', errs); await b.close(); if (errs.length || overflow) process.exit(1);

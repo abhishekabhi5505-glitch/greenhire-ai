@@ -87,6 +87,7 @@ class Job(TimestampMixin, Base):
     title: Mapped[str] = mapped_column(String(400))
     normalized_title: Mapped[str] = mapped_column(String(400), index=True)
     company_name: Mapped[str] = mapped_column(String(300))
+    normalized_company: Mapped[str | None] = mapped_column(String(300), index=True)  # for cross-source dedupe
     company_logo_url: Mapped[str | None] = mapped_column(String(800))
     location_raw: Mapped[str | None] = mapped_column(String(500))
     country_codes: Mapped[list[str]] = mapped_column(ARRAY(String(2)), default=list)
@@ -128,6 +129,7 @@ class Job(TimestampMixin, Base):
     deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # last time its source listed it
     verification_status: Mapped[VerificationStatus] = mapped_column(
         _enum(VerificationStatus, "verification_status"), default=VerificationStatus.open_unverified)
     extraction_confidence: Mapped[float] = mapped_column(Float, default=0.5)

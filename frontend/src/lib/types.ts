@@ -74,8 +74,22 @@ export interface JobItem {
   work_arrangement: string; remote_scope: string; india_eligible: "yes" | "no" | "unclear"; eligibility_evidence: string | null;
   categories: string[]; skills: string[]; experience_level: string; salary: string; posted_at: string; deadline: string;
   verification_status: string; source: JobSourceRef | null; description_excerpt?: string | null; discovered_at?: string;
+  match_score?: number | null;
 }
-export interface JobsPage { items: JobItem[]; total: number; page: number; page_size: number; highlight: string[] }
+export interface JobsPage {
+  items: JobItem[]; total: number; page: number; page_size: number; highlight: string[];
+  match_profile: { id: string; label: string } | null;
+}
+export interface Verification {
+  checked_at: string; method: string; result_status: string; http_status: number | null; reason: string | null;
+  snippet: string | null; deadline: string | null; suspicious_flags: string[]; error: string | null;
+}
+export interface MatchPart { score: number | null; detail: string; assessed: boolean; weight: number; label: string }
+export interface JobMatch {
+  overall_score: number | null; coverage: number; components: Record<string, MatchPart>; matching_skills: string[];
+  missing_skills: string[]; gaps: string[]; recommendations: string[]; explanation: string | null;
+  profile: { id: string; label: string };
+}
 export interface JobFacets {
   total: number; india_eligible: number; categories: { key: string; count: number }[];
   arrangements: { key: string; count: number }[]; sources: { key: string; name: string; count: number }[];
@@ -85,6 +99,7 @@ export interface JobDetail extends JobItem {
   eligible_countries: string[]; eligible_regions: string[]; country_codes: string[]; relevance_score: number | null;
   category_evidence: Record<string, string[]>; last_checked_at: string | null; company_logo_url: string | null;
   history: { changed_at: string; type: string; fields: string[] }[]; also_listed_on: { source: string; url: string }[];
+  verifications: Verification[];
 }
 export interface JobFit {
   matched_skills: string[]; missing_skills: string[]; note: string;
