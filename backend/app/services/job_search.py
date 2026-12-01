@@ -50,7 +50,8 @@ def apply_filters(stmt, f: dict):
     return stmt
 
 
-def search_page(db: Session, f: dict, sort: str = "newest", page: int = 1, page_size: int = 20):
+def search_page(db: Session, f: dict, sort: str = "newest", page: int = 1, page_size: int = 20,
+                match_profile_id=None):
     from app.services.boolean_query import to_tsquery
     base = select(Job).where(visible_jobs())
     if not f.get("statuses"):
@@ -62,6 +63,10 @@ def search_page(db: Session, f: dict, sort: str = "newest", page: int = 1, page_
         order = [func.ts_rank(DOC, to_tsquery(f["q_node"])).desc(), *newest]
     elif sort == "relevance":
         order = [Job.relevance_score.desc().nulls_last(), *newest]
+    elif sort == "match" and match_profile_id is not None:
+        from app.models import JobMatch
+        stmt = stmt.outerjoin(JobMatch, (JobMatch.job_id == Job.id) & (JobMatch.profile_id == match_profile_id))
+        order = [JobMatch.overall_score.desc().nulls_last(), *newest]
     else:
         order = newest
     rows = db.scalars(stmt.order_by(*order).offset((page - 1) * page_size).limit(page_size)).all()

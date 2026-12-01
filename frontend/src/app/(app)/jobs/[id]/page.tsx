@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ExternalLink } from "lucide-react";
-import { ApiError, fetcher } from "@/lib/api";
+import { useState } from "react";
+import { ArrowLeft, ExternalLink, RefreshCw } from "lucide-react";
+import { ApiError, fetcher, send } from "@/lib/api";
 import { ARRANGEMENT_LABEL, CATEGORY_LABEL, EMPLOYMENT_LABEL, INDIA_LABEL, STATUS_LABEL } from "@/lib/labels";
-import type { JobDetail, JobFit } from "@/lib/types";
+import type { JobDetail, JobFit, JobMatch } from "@/lib/types";
+import { Button } from "@/components/ui/button";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -29,6 +31,93 @@ function Description({ text: raw }: { text: string }) {
         return <p key={i} className="whitespace-pre-line">{para}</p>;
       })}
     </div>
+  );
+}
+
+function MatchCard({ jobId }: { jobId: string }) {
+  const { data, error } = useSWR<JobMatch>(`/jobs/${jobId}/match`, fetcher, { shouldRetryOnError: false });
+  if (error instanceof ApiError && error.status === 404) return null; // the fit card already asks for a profile
+  return (
+    <Card>
+      <CardHeader><CardTitle>Match score</CardTitle></CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        {error && <p className="text-danger">{(error as Error).message}</p>}
+        {!data && !error && <p className="text-muted">Scoring…</p>}
+        {data && (
+          <>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-semibold tabular-nums">{data.overall_score ?? "–"}</span>
+              <span className="text-muted">/ 100 for {data.profile.label}</span>
+            </div>
+            {data.overall_score == null
+              ? <p className="text-xs text-muted">{data.explanation} Parts the posting or your profile don&apos;t cover are left out, not guessed.</p>
+              : data.coverage < 100 && <p className="text-xs text-muted">Scored on {data.coverage}% of your weights. Parts the posting or your profile don&apos;t cover are left out, not guessed.</p>}
+            <ul className="space-y-2.5">
+              {Object.entries(data.components).map(([k, c]) => (
+                <li key={k}>
+                  <div className="flex justify-between text-xs"><span className="font-medium">{c.label} <span className="text-muted">({c.weight}%)</span></span>
+                    <span className="tabular-nums">{c.assessed ? c.score : "not scored"}</span></div>
+                  <div className="mt-1 h-1.5 rounded-full bg-surface-2" aria-hidden>
+                    {c.assessed && <div className="h-1.5 rounded-full bg-primary" style={{ width: `${c.score}%` }} />}
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted">{c.detail}</p>
+                </li>
+              ))}
+            </ul>
+            {data.recommendations.length > 0 && <ul className="list-disc space-y-1 pl-4 text-xs text-muted">{data.recommendations.map((r) => <li key={r}>{r}</li>)}</ul>}
+            <p className="text-xs text-muted">Change the weights in <Link className="underline" href="/settings">Settings</Link>.</p>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function VerifyCard({ job, onChecked }: { job: JobDetail; onChecked: () => void }) {
+  const { mutate } = useSWRConfig();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const last = job.verifications[0];
+  async function check() {
+    setBusy(true); setErr("");
+    try { await send(`/jobs/${job.id}/verify`, "POST"); onChecked(); mutate(`/agents/job-fit/${job.id}`); }
+    catch (e) { setErr((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  const flags = last?.suspicious_flags ?? [];
+  return (
+    <Card>
+      <CardHeader><CardTitle>Is it still open?</CardTitle></CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <div className="flex items-center gap-2">
+          <Badge tone={job.verification_status === "verified_open" ? "success" : ["expired", "removed"].includes(job.verification_status) ? "danger" : "warning"}>
+            {STATUS_LABEL[job.verification_status] ?? job.verification_status}</Badge>
+          {last && <span className="text-xs text-muted">checked {new Date(last.checked_at).toLocaleString()}</span>}
+        </div>
+        {last ? (
+          <div className="text-xs">
+            <p>{last.reason ?? "No reason recorded."}</p>
+            {last.snippet && <p className="mt-1 italic text-muted">&ldquo;{last.snippet}&rdquo;</p>}
+            {last.deadline && <p className="mt-1 text-muted">{last.deadline}</p>}
+            {last.error && <p className="mt-1 text-muted">{last.error}</p>}
+          </div>
+        ) : <p className="text-xs text-muted">Not checked yet.</p>}
+        {flags.length > 0 && (
+          <div role="alert" className="rounded-lg bg-danger-soft p-2 text-xs text-danger">
+            <p className="font-medium">Be careful with this listing</p>
+            <ul className="mt-1 list-disc pl-4">{flags.map((f) => <li key={f}>{f}</li>)}</ul>
+          </div>
+        )}
+        <Button size="sm" variant="secondary" disabled={busy} onClick={check}><RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} />{busy ? "Checking…" : "Check now"}</Button>
+        {err && <p className="text-xs text-danger">{err}</p>}
+        {job.verifications.length > 1 && (
+          <details className="text-xs text-muted"><summary className="cursor-pointer">Earlier checks</summary>
+            <ul className="mt-1 space-y-0.5">{job.verifications.slice(1).map((v) => (
+              <li key={v.checked_at}>{v.checked_at.slice(0, 10)}: {STATUS_LABEL[v.result_status] ?? v.result_status}. {v.reason}</li>
+            ))}</ul></details>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -71,7 +160,7 @@ function FitCard({ jobId }: { jobId: string }) {
 
 export default function JobDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { data: job, error } = useSWR<JobDetail>(`/jobs/${id}`, fetcher, { shouldRetryOnError: false });
+  const { data: job, error, mutate } = useSWR<JobDetail>(`/jobs/${id}`, fetcher, { shouldRetryOnError: false });
 
   if (error) {
     return (
@@ -99,7 +188,7 @@ export default function JobDetailPage() {
             <Badge tone={INDIA_TONE[job.india_eligible]}>{INDIA_LABEL[job.india_eligible]}</Badge>
             <Badge>{ARRANGEMENT_LABEL[job.work_arrangement] ?? job.work_arrangement}</Badge>
             {job.categories.map((c) => <Badge key={c} tone="info">{CATEGORY_LABEL[c] ?? c}</Badge>)}
-            {job.verification_status !== "open_unverified" && <Badge tone="warning">{STATUS_LABEL[job.verification_status]}</Badge>}
+            {job.verification_status !== "open_unverified" && <Badge tone={job.verification_status === "verified_open" ? "success" : "warning"}>{STATUS_LABEL[job.verification_status]}</Badge>}
           </div>
         </div>
         <div className="flex flex-col items-end gap-1.5">
@@ -132,6 +221,8 @@ export default function JobDetailPage() {
         </div>
 
         <div className="space-y-6">
+          <MatchCard jobId={job.id} />
+          <VerifyCard job={job} onChecked={() => mutate()} />
           <FitCard jobId={job.id} />
           <Card>
             <CardHeader><CardTitle>Why these labels</CardTitle></CardHeader>

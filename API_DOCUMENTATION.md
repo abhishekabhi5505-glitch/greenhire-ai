@@ -109,11 +109,31 @@ Remote agent rules: `india_eligible` is `true` only when the posting says worldw
 
 **What discovery stores.** Only jobs from permitted sources (see the source registry). Jobs from general boards are kept only when the Specialist agent says they are climate roles. Each job keeps its source URL. Re-seeing a job updates it and records a history row; the same posting from two sources is linked, not duplicated. Salaries are stored only when the posting states them (Adzuna's predicted salaries are dropped).
 
+## Phase 7: verification, dedupe and match scores
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| POST | `/jobs/{id}/verify` | user | Checks now whether the job is still open. Returns the new status and the stored check. 20 an hour |
+| GET | `/jobs/{id}/match?profile_id=` | user | Score from 0 to 100 with every part: `components.{technical_skills, experience, education, industry, location, seniority}` each with `score` (or not scored), `weight` and `detail`, plus `coverage`, matching and missing skills, recommendations. Uses your active or default profile and your weights. `404` without a profile |
+| GET | `/jobs?sort=match` | user | Best match first. Every item also carries `match_score` once you have a profile. `422` without a profile |
+| GET | `/jobs/{id}` | user | Now includes `verifications` (last 5 checks with reason, snippet, HTTP status and warning flags) |
+| POST | `/verification/run` | admin | `{limit}` (max 500). Checks jobs not checked in 3 days, oldest first, in the background. Audited |
+| POST | `/dedupe/run` | admin | Links listings of the same job on different sources. Audited |
+
+**How a job is verified.** Each check writes a `job_verifications` row, and only a check can change the status.
+1. A deadline that has passed means expired; one within 7 days means closing soon.
+2. A job its source's API or feed listed in the last 36 hours is verified open, and the evidence names the source. Search results don't count. When an employer's own board stops listing a job, discovery marks it removed.
+3. Otherwise GreenHire loads the job page once. It never does this for sites that forbid bots (LinkedIn, Naukri, Indeed, Glassdoor, foundit, Monster and similar), or where robots.txt says no. A 404 or a "job not found" redirect means removed. Text such as "position has been filled" means expired. A page showing the job title means verified open. Anything else, including 403s, timeouts and pages built by JavaScript, leaves the status unchanged and records why.
+4. Warning signs are stored and shown: fees or deposits, applying to a personal email, no company name.
+
+**How duplicates are found.** The same normalised URL or identical content, or across two sources the same company (ignoring Inc, GmbH and similar suffixes) with a near-identical title (ignoring tags like m/w/d) and no conflicting country. The oldest listing is kept and the others point to it.
+
+**How the match score works.** Each of the six parts is scored from 0 to 100, using only what the posting and the profile actually say. Parts that can't be judged are left out, and the remaining weights are scaled up to cover the gap. When less than half of the weights can be judged, there's no overall score, only the parts. Weights come from `PATCH /me/preferences` (`scoring_weights`, which must add up to 100). Changing the weights or the profile recomputes stored scores. AI explanations and embeddings are not part of the score.
+
 ## Planned (by phase)
 
 | Phase | Endpoints |
 |---|---|
-| 7 | `POST /jobs/{id}/verify`, `GET /jobs/{id}/match`, `PUT /me/weights` |
 | 8 | `GET /companies`, `GET /companies/potential`, `GET /recruiters` |
 | 9 | `GET/POST/PATCH /applications`, `POST /toolkit/{tool}` |
 | 10 | `GET/POST/PATCH /schedules`, `GET /notifications`, `POST /notifications/{id}/read` |

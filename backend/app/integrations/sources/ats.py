@@ -23,9 +23,11 @@ class ATSConnector(Connector):
 
     def fetch(self, queries):
         failed = 0
+        self.complete_companies: list[str] = []  # boards read in full, so a missing job really left the board
         for b in self.boards():
             try:
                 yield from getattr(self, f"_{b['ats']}")(b)
+                self.complete_companies.append(b["company"])
             except ConnectorError as exc:
                 failed += 1
                 self.warnings.append(f"{b['company']} ({b['ats']}): {exc}")
