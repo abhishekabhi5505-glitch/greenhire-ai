@@ -24,8 +24,9 @@ def test_blocked_portals_are_never_marked_integrated():
 
 
 def test_sources_without_connector_are_unavailable_not_integrated(client):
-    rows = client.get("/api/v1/sources").json()
-    assert len(rows) == len(SOURCES)
+    # Other tests add "fixture-*" sources to the shared test database; every catalog source must be listed.
+    rows = [r for r in client.get("/api/v1/sources").json() if not r["key"].startswith("fixture-")]
+    assert {r["key"] for r in rows} == {s.key for s in SOURCES}
     for row in rows:
         if row["status"] == "fully_integrated":
             assert row["credential_env_vars"] == [] or row["enabled"]
