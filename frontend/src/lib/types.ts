@@ -30,3 +30,28 @@ export interface OverviewStats {
   generated_at: string;
 }
 export interface BreakdownRow { key: string; count: number }
+
+export interface EducationItem { degree: string; institution?: string | null; status?: "completed" | "in_progress" | null; year?: string | null }
+export interface ExperienceItem { title?: string | null; organization?: string | null; project?: string | null; location?: string | null; start?: string | null; end?: string | null; current?: boolean; highlights: string[] }
+export interface NamedItem { name: string; issuer?: string | null; year?: string | null }
+export interface ProfileSkill { name: string; category: string | null; source: string; evidence: string | null }
+export interface Profile {
+  id: string; label: string; full_name: string | null; headline: string | null; summary: string | null; location: string | null;
+  country_code: string | null; years_experience: number | null; education: EducationItem[]; experience: ExperienceItem[];
+  certifications: NamedItem[]; projects: NamedItem[]; tools: string[]; achievements: string[]; interests: string[];
+  target_roles: string[]; work_preferences: Record<string, unknown>; is_default: boolean; is_demo: boolean; skills: ProfileSkill[];
+  created_at: string; updated_at: string;
+}
+export interface CV {
+  id: string; profile_id: string | null; original_filename: string; mime_type: string; size_bytes: number;
+  parse_status: "pending" | "parsed" | "failed"; parse_method: "rules" | "claude" | null; parse_error: string | null;
+  parsed_at: string | null; created_at: string;
+}
+export interface CVDetail extends CV {
+  parsed_data: {
+    full_name?: string | null; years_experience?: number | null; skills?: { name: string; category: string; evidence: string }[];
+    experience?: ExperienceItem[]; education?: EducationItem[]; tools?: string[]; interests?: string[]; interest_terms?: string[];
+    certifications?: NamedItem[]; warnings?: string[];
+  };
+  text_preview: string | null;
+}

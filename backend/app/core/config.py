@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     # AI
     anthropic_api_key: SecretStr | None = None
-    anthropic_model: str = "claude-sonnet-5-5"
+    anthropic_model: str = "claude-opus-5-5"
     anthropic_fast_model: str = "claude-haiku-5-5"
     embedding_provider: Literal["local", "voyage"] = "local"
     voyage_api_key: SecretStr | None = None
