@@ -1,0 +1,70 @@
+"""Application settings. Every secret comes from the environment; nothing is hardcoded."""
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_name: str = "GreenHire AI"
+    environment: Literal["development", "test", "production"] = "development"
+    debug: bool = False
+    api_prefix: str = "/api/v1"
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+
+    # Database / cache
+    database_url: str = "postgresql+psycopg://greenhire:greenhire@localhost:5432/greenhire"
+    redis_url: str = "redis://localhost:6379/0"
+
+    # Auth (built-in JWT auth; Supabase is optional and replaces it when configured)
+    jwt_secret: SecretStr = SecretStr("dev-only-change-me")
+    jwt_algorithm: str = "HS256"
+    access_token_minutes: int = 60 * 24
+    supabase_url: str | None = None
+    supabase_anon_key: SecretStr | None = None
+    supabase_jwt_secret: SecretStr | None = None
+
+    # AI
+    anthropic_api_key: SecretStr | None = None
+    anthropic_model: str = "claude-sonnet-5-5"
+    anthropic_fast_model: str = "claude-haiku-5-5"
+    embedding_provider: Literal["local", "voyage"] = "local"
+    voyage_api_key: SecretStr | None = None
+
+    # Search providers
+    tavily_api_key: SecretStr | None = None
+    serpapi_api_key: SecretStr | None = None
+    reliefweb_appname: str | None = None  # ReliefWeb requires a pre-approved appname
+    adzuna_app_id: str | None = None
+    adzuna_app_key: SecretStr | None = None
+
+    # Email notifications
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str | None = None
+    resend_api_key: SecretStr | None = None
+
+    # Files
+    upload_dir: str = "./storage/uploads"
+    max_upload_mb: int = 10
+    # Fernet key used to encrypt integration secrets stored in the DB
+    secrets_encryption_key: SecretStr | None = None
+
+    # Crawling etiquette
+    http_user_agent: str = "GreenHireBot/0.1 (+https://github.com/greenhire; respectful job discovery)"
+    http_timeout_seconds: float = 20.0
+    default_source_rate_limit_per_minute: int = 30
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

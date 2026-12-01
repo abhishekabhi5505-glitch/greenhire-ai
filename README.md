@@ -1,0 +1,75 @@
+# GreenHire AI
+
+A job discovery and career intelligence platform for sustainability, ESG, carbon markets, CDR and climate roles worldwide.
+It finds jobs from permitted sources, verifies them, labels remote eligibility honestly (including "open to India"), and scores each job against your CV with a breakdown you can inspect.
+
+**Status: Phase 1 of 12 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
+
+| Works now | Not built yet |
+|---|---|
+| Backend with health checks (DB, pgvector, Redis, configured services) | Auth (Phase 3), CV upload (Phase 4), agents (Phase 5) |
+| Full 26-table data model with migration | Job connectors (Phase 6), verification and matching (Phase 7) |
+| Source registry: 51 sources with honest status and reasons | Companies, recruiters, tracker, toolkit, notifications, admin actions |
+| Frontend shell: landing page, all 12 sections, light and dark mode, mobile menu | Pages for unbuilt features say so plainly and show no fake data |
+
+## Stack
+
+Next.js 15 · React 19 · TypeScript · Tailwind CSS 4 · Recharts · FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL 16 + pgvector · Redis · Celery · Anthropic Claude API
+
+## Local development
+
+Prerequisites: Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22+, PostgreSQL 16 with pgvector, Redis 7. Or just Docker.
+
+### Option A: Docker
+
+```bash
+cp .env.example .env          # fill in what you have; everything is optional for Phase 1
+docker compose up --build
+# frontend http://localhost:3000   API docs http://localhost:8000/api/docs
+```
+
+### Option B: run services yourself
+
+```bash
+# Database (once)
+createuser -s greenhire && psql -c "ALTER USER greenhire PASSWORD 'greenhire'"
+createdb -O greenhire greenhire && createdb -O greenhire greenhire_test
+
+# Backend
+cd backend
+cp ../.env.example .env
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --port 8000
+
+# Frontend (new terminal)
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+### Tests and lint
+
+```bash
+cd backend && uv run pytest && uv run ruff check app tests
+cd frontend && npm run lint && npm run build
+```
+
+## Credentials
+
+Nothing is required to run Phase 1. These unlock features as they are built:
+
+| Variable | Unlocks | Where to get it |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | AI parsing, explanations, assistant, document generation | console.anthropic.com |
+| `SERPAPI_API_KEY` | Google Jobs (covers LinkedIn, Indeed, Naukri listings syndicated to Google) | serpapi.com |
+| `TAVILY_API_KEY` | Career pages, climate boards and NGO sites through site search | tavily.com |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Adzuna job search, including India | developer.adzuna.com |
+| `RELIEFWEB_APPNAME` | ReliefWeb jobs API (needs approval) | apidoc.reliefweb.int |
+| `SMTP_*` or `RESEND_API_KEY` | Email notifications | your mail provider / resend.com |
+| `SUPABASE_*` | Optional: Supabase Auth instead of built-in auth | supabase.com |
+
+## Docs
+
+[ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
