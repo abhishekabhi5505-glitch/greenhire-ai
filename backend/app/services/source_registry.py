@@ -19,15 +19,16 @@ def sync_sources(db: Session) -> list[JobSource]:
         row.requires_credentials = bool(spec.credential_env_vars)
         row.credential_env_vars = list(spec.credential_env_vars)
         row.rate_limit_per_minute = spec.rate_limit_per_minute
-        row.terms_notes = spec.blocked_reason
+        row.terms_notes = spec.blocked_reason or spec.terms_notes
         row.status, row.status_reason = status, reason
         usable = status in (SourceStatus.fully_integrated, SourceStatus.partially_integrated,
                             SourceStatus.temporarily_failing)
-        # Default new sources to enabled when usable; never enable an unusable source; keep admin choice otherwise
-        if row.enabled is None:
-            row.enabled = usable
-        elif not usable:
+        # Never enable an unusable source. Keep an admin's explicit choice; otherwise follow the catalog default.
+        admin_set = (row.config or {}).get("admin_set_enabled", False)
+        if not usable:
             row.enabled = False
+        elif not admin_set:
+            row.enabled = spec.default_enabled
         row.config = {**(row.config or {}), **({"site_filter": spec.site_filter} if spec.site_filter else {})}
         db.add(row)
         rows.append(row)

@@ -27,6 +27,14 @@ REGIONS = {
     "north america": "North America", "latam": "LATAM", "latin america": "LATAM", "africa": "Africa",
     "middle east": "Middle East",
 }
+CITIES = {
+    "london": "GB", "manchester": "GB", "edinburgh": "GB", "new york": "US", "san francisco": "US", "boston": "US",
+    "seattle": "US", "washington, dc": "US", "denver": "US", "austin": "US", "chicago": "US", "los angeles": "US",
+    "berlin": "DE", "munich": "DE", "hamburg": "DE", "amsterdam": "NL", "paris": "FR", "zurich": "CH",
+    "geneva": "CH", "stockholm": "SE", "copenhagen": "DK", "oslo": "NO", "dublin": "IE", "madrid": "ES",
+    "barcelona": "ES", "lisbon": "PT", "toronto": "CA", "vancouver": "CA", "montreal": "CA", "sydney": "AU",
+    "melbourne": "AU", "nairobi": "KE", "singapore": "SG", "tokyo": "JP", "dubai": "AE",
+}
 # Regions that contain India: a restriction to one of these is not a "no", but it is not a confirmed yes either.
 INDIA_REGIONS = {"APAC", "Asia", "South Asia"}
 
@@ -35,7 +43,14 @@ RE_WORLDWIDE = re.compile(r"\b(work from anywhere|anywhere in the world|worldwid
                           r"remote[\s,(\-–:]*(global|worldwide|anywhere)|fully distributed|any time ?zone|"
                           r"location[- ]independent|from any country)\b", re.IGNORECASE)
 RE_HYBRID = re.compile(r"\bhybrid\b", re.IGNORECASE)
-RE_REMOTE = re.compile(r"\b(remote|work from home|wfh|home[- ]based|distributed team|telework)\b", re.IGNORECASE)
+RE_REMOTE = re.compile(r"\b(remote(?![- ](?:sensing|sensed|monitoring|areas?|communit(?:y|ies)|locations?|regions?|"
+                       r"villages?|sites?|control|access|support|desktop))|work from home|wfh|home[- ]based|"
+                       r"distributed team|telework)\b", re.IGNORECASE)
+# In a description, "remote" must be stated as a property of this job, not just mentioned.
+RE_REMOTE_BODY = re.compile(r"\b((fully|100\s?%|completely|entirely) remote|remote[- ](first|friendly|role|position)|"
+                            r"(this|the) (role|position|job) (is|can be) (fully )?remote|work(ing)? remotely|"
+                            r"remote work(ing)? (is )?(possible|available|allowed|option)|work from home|wfh|"
+                            r"home[- ]based|work from anywhere)\b", re.IGNORECASE)
 RE_NOT_REMOTE = re.compile(r"\b(not (a )?remote|no remote|remote work is not (possible|available)|"
                            r"this is not a remote)\b", re.IGNORECASE)
 RE_ONSITE = re.compile(r"\b(on[- ]?site|in[- ]office|office[- ]based|in person|relocat(e|ion) (to|is required))\b", re.IGNORECASE)
@@ -92,6 +107,10 @@ def _location_places(location: str | None) -> tuple[set[str], set[str]]:
             regions.add(REGIONS[k])
     if RE_INDIA.search(location or ""):
         countries.add("IN")
+    low = (location or "").lower()
+    for city, cc in CITIES.items():
+        if re.search(_W.format(re.escape(city)), low):
+            countries.add(cc)
     return countries, regions
 
 
@@ -106,21 +125,36 @@ def assess(title: str, location: str | None, description: str | None,
     def note(m, src=text):
         evidence.append(_sentence(src, m.start(), m.end()))
 
-    def first(rx):
-        for src in (head, body):
-            if (m := rx.search(src)):
-                evidence.append(_sentence(src, m.start(), m.end()))
-                return m
-        return None
-
-    # 1. Arrangement
+    # Order of trust: an explicit "not remote" anywhere, then the title and location, then a structured value the
+    # source gave us (e.g. an ATS workplaceType), and only then loose wording in the description.
     arrangement = WorkArrangement.unknown
+    known_hint = hint if hint and hint != WorkArrangement.unknown else None
+
+    def in_head(rx):
+        if (m := rx.search(head)):
+            evidence.append(_sentence(head, m.start(), m.end()))
+            return True
+        return False
+
+    def in_body(rx):
+        if (m := rx.search(body)):
+            evidence.append(_sentence(body, m.start(), m.end()))
+            return True
+        return False
+
     if (m := RE_NOT_REMOTE.search(text)):
         arrangement = WorkArrangement.onsite
         note(m)
-    elif first(RE_HYBRID):
+    elif in_head(RE_HYBRID):
         arrangement = WorkArrangement.hybrid
-    elif first(RE_REMOTE):
+    elif in_head(RE_REMOTE):
+        arrangement = WorkArrangement.remote
+    elif known_hint:
+        arrangement = known_hint
+        evidence.append(f"Source marked this job as {known_hint.value.replace('_', ' ')}")
+    elif in_body(RE_HYBRID):
+        arrangement = WorkArrangement.hybrid
+    elif in_body(RE_REMOTE_BODY):
         arrangement = WorkArrangement.remote
     elif (m := RE_FIELD.search(text)):
         arrangement = WorkArrangement.field_based
@@ -128,9 +162,6 @@ def assess(title: str, location: str | None, description: str | None,
     elif (m := RE_ONSITE.search(text)):
         arrangement = WorkArrangement.onsite
         note(m)
-    elif hint and hint != WorkArrangement.unknown:
-        arrangement = hint
-        evidence.append(f"Source marked this job as {hint.value.replace('_', ' ')}")
 
     # 2. Where from
     countries: set[str] = set()
@@ -185,6 +216,10 @@ def assess(title: str, location: str | None, description: str | None,
                 note(visa)
             countries |= located
 
+    if arrangement == WorkArrangement.unknown and "IN" in (set(country_codes or []) | loc_countries):
+        india = True
+        countries.add("IN")
+        evidence.append(f"Location: {location}")
     if india is None and arrangement == WorkArrangement.remote and scope == RemoteScope.unknown:
         evidence.append("The posting says remote but does not say from which countries. Check before applying.")
     seen: list[str] = []
@@ -198,7 +233,10 @@ def assess(title: str, location: str | None, description: str | None,
 
 
 def apply_to_job(job: Job) -> dict:
-    r = assess(job.title, job.location_raw, job.description, job.country_codes, job.work_arrangement)
+    # Re-use the arrangement only if it originally came from the source itself, never our own earlier guess.
+    from_source = "Source marked this job as" in (job.eligibility_evidence or "")
+    r = assess(job.title, job.location_raw, job.description, job.country_codes,
+               job.work_arrangement if from_source else None)
     job.work_arrangement, job.remote_scope = r["work_arrangement"], r["remote_scope"]
     job.eligible_countries, job.eligible_regions = r["eligible_countries"], r["eligible_regions"]
     job.india_eligible, job.eligibility_evidence = r["india_eligible"], r["evidence"]

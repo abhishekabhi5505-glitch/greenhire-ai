@@ -29,6 +29,6 @@ def agent_run(db: Session, agent: str, trigger: str, user_id=None, input: dict |
         db.add(failed)
         db.commit()
         raise
-    run.status = "partial" if run.warnings else "succeeded"
+    run.status = "failed" if run.error else ("partial" if run.warnings else "succeeded")
     run.finished_at = datetime.now(UTC)
     db.commit()

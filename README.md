@@ -3,11 +3,14 @@
 A job discovery and career intelligence platform for sustainability, ESG, carbon markets, CDR and climate roles worldwide.
 It finds jobs from permitted sources, verifies them, labels remote eligibility honestly (including "open to India"), and scores each job against your CV with a breakdown you can inspect.
 
-**Status: Phases 1 to 5 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
+**Status: Phases 1 to 6 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
 
 | Works now | Not built yet |
 |---|---|
 | Backend with health checks (DB, pgvector, Redis, configured services) | |
+| Job discovery from permitted sources: Himalayas, Remote OK, We Work Remotely, Jobicy, Arbeitnow and 9 verified climate-company ATS boards (Greenhouse, Lever, Ashby), with dedupe and change history | Google Jobs, Tavily site search, Adzuna and ReliefWeb are built but need keys |
+| Job search with Boolean queries and filters (sector, arrangement, open to India, date, source, salary disclosed); Remote, Carbon and ESG pages; job detail with label evidence and a fit check | |
+| Admin: run discovery for all or one source, enable or disable sources, see last run, errors and each source's terms | |
 | Agents with a run log: Specialist (sector tags with evidence), Remote (where a job can be done from, incl. "open to India"), Career Intelligence (skill gaps from stored jobs), Application Assistant (fit checklist) | |
 | AI Career Assistant: answers only from GreenHire data with real links; plain search mode without a key | Claude answers need `ANTHROPIC_API_KEY`; profile use needs consent |
 | CV upload (PDF, DOCX, TXT) with file checks, private storage, delete | Claude parsing needs `ANTHROPIC_API_KEY` and your consent |
@@ -16,7 +19,7 @@ It finds jobs from permitted sources, verifies them, labels remote eligibility h
 | Overview dashboard: 13 live counters and 7 charts, each with a table view, all counted from the database | |
 | Sign up, log in, log out, delete account; httpOnly session cookie, CSRF guard, rate limiting, audit log | |
 | Settings: name, AI-processing consent, matching weights (must total 100), account deletion | |
-| Full 26-table data model with migration | Job connectors (Phase 6), verification and matching (Phase 7) |
+| Full 26-table data model with migration | Verification and match scores (Phase 7) |
 | Source registry: 51 sources with honest status and reasons | Companies, recruiters, tracker, toolkit, notifications, admin actions |
 | Frontend shell: landing page, all 12 sections, light and dark mode, mobile menu | Pages for unbuilt features say so plainly and show no fake data |
 
@@ -65,6 +68,7 @@ cd frontend && npm run lint && npm run build
 # browser end-to-end test (needs both apps running)
 cd frontend && npm run test:e2e   # auth, settings, CV upload and profile editor
 cd frontend && npm run test:e2e:assistant   # needs jobs in the DB (or ENVIRONMENT=test with fixture jobs)
+cd frontend && npm run test:e2e:jobs        # needs jobs in the DB; set E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD to check admin controls
 ```
 
 ## Credentials
@@ -78,8 +82,13 @@ Nothing is required to run Phase 1. These unlock features as they are built:
 | `TAVILY_API_KEY` | Career pages, climate boards and NGO sites through site search | tavily.com |
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Adzuna job search, including India | developer.adzuna.com |
 | `RELIEFWEB_APPNAME` | ReliefWeb jobs API (needs approval) | apidoc.reliefweb.int |
+| `HIMALAYAS_API_KEY` | Optional: higher Himalayas rate limit (works without it) | himalayas.app |
 | `SMTP_*` or `RESEND_API_KEY` | Email notifications | your mail provider / resend.com |
 | `SUPABASE_*` | Optional: Supabase Auth instead of built-in auth | supabase.com |
+
+## Getting jobs in
+
+Log in with an account listed in `ADMIN_EMAILS`, open **Admin** and press **Run discovery on all enabled sources** (or `POST /api/v1/discovery/run`). The keyless sources work straight away. Remotive is off by default: its terms forbid showing its jobs behind a sign-up, and GreenHire needs a login.
 
 ## Docs
 

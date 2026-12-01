@@ -37,13 +37,18 @@ SECTOR_KEYWORDS: dict[str, tuple[str, ...]] = {
     "climate_risk": ("climate risk", "climate resilience", "climate adaptation", "physical risk", "transition risk"),
     "hydrogen": ("green hydrogen", "hydrogen", "electrolyser", "electrolyzer"),
     "supply_chain": ("sustainable sourcing", "supply chain sustainability", "responsible sourcing", "eudr"),
-    "lca": ("life cycle assessment", "life-cycle assessment", "lca", "epd"),
+    "lca": ("life cycle assessment", "life-cycle assessment", "lca", "environmental product declaration"),
     "consulting": ("environmental consultant", "environmental consulting", "sustainability consultant",
                    "sustainability consulting"),
     "development": ("international development", "livelihoods", "ngo", "development sector"),
 }
-_CASE_SENSITIVE = {"esg", "mrv", "ccs", "ccus", "lca", "epd", "ndc", "ndcs", "ngo", "brsr", "csrd", "sfdr", "tcfd",
+_CASE_SENSITIVE = {"esg", "mrv", "ccs", "ccus", "lca", "ndc", "ndcs", "ngo", "brsr", "csrd", "sfdr", "tcfd",
                    "issb", "tnfd", "eudr"}
+# Words that appear in ordinary company boilerplate ("we care about sustainability"). They can support a tag but
+# never qualify a job on their own.
+WEAK = {"sustainability", "sustainable", "recycling", "conservation", "solar", "clean energy", "renewables",
+        "hydrogen", "forestry", "ngo", "livelihoods", "net zero", "net-zero", "carbon footprint", "waste management",
+        "development sector", "esg", "corporate sustainability", "battery storage", "energy storage"}
 _PATTERNS = {cat: [(kw, re.compile(rf"(?<![\w-]){re.escape(kw)}(?![\w-])", re.IGNORECASE)) for kw in kws]
              for cat, kws in SECTOR_KEYWORDS.items()}
 
@@ -77,13 +82,20 @@ def classify(title: str, description: str | None = None) -> dict:
     # A category needs a title hit or at least two distinct body signals; one passing mention is not enough.
     categories = sorted((c for c, s in score.items() if c in title_hits or s >= 2), key=lambda c: -score[c])
 
+    found = {w.lower() for words in body_hits.values() for w in words if w.lower() not in WEAK}
+    # "scope 1" and "scope 1, 2 and 3" are one signal, not two
+    strong = {w for w in found if not any(w != o and w in o for o in found)}
     if not categories:
         relevance = 0.0
     else:
-        relevance = (0.6 if title_hits else 0.3) + 0.05 * sum(len(set(v)) for v in body_hits.values())
+        relevance = (0.6 if title_hits else 0.3) + 0.05 * len(strong)
         relevance = round(min(relevance, 1.0), 2)
     evidence = {c: sorted(set(title_hits.get(c, []) + body_hits.get(c, [])))[:6] for c in categories}
-    return {"categories": categories, "relevance_score": relevance, "skills": sorted(terms), "evidence": evidence}
+    # Is this a climate job (not just a job at a company that mentions climate)? Title says so, or the text
+    # carries at least four distinct specific climate terms.
+    is_climate = bool(title_hits) or len(strong) >= 4
+    return {"categories": categories, "relevance_score": relevance, "skills": sorted(terms), "evidence": evidence,
+            "is_climate_role": is_climate, "strong_signals": sorted(strong)[:12]}
 
 
 def apply_to_job(job: Job) -> dict:

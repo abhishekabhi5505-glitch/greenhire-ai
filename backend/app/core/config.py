@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     # Search providers
     tavily_api_key: SecretStr | None = None
     serpapi_api_key: SecretStr | None = None
+    himalayas_api_key: SecretStr | None = None  # optional: raises Himalayas' anonymous rate limit
     reliefweb_appname: str | None = None  # ReliefWeb requires a pre-approved appname
     adzuna_app_id: str | None = None
     adzuna_app_key: SecretStr | None = None

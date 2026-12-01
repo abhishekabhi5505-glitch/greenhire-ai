@@ -4,6 +4,15 @@ export const ARRANGEMENT_LABEL: Record<string, string> = {
 export const EXPERIENCE_LABEL: Record<string, string> = {
   fresher: "Fresher", "0-2": "0–2 years", "2-5": "2–5 years", "5-8": "5–8 years", "8+": "8+ years", unknown: "Not stated",
 };
+export const INDIA_LABEL: Record<string, string> = { yes: "Open to India", no: "Not open to India", unclear: "India: unclear" };
+export const STATUS_LABEL: Record<string, string> = {
+  verified_open: "Verified open", open_unverified: "Not verified yet", closing_soon: "Closing soon", expired: "Expired",
+  removed: "Removed", verification_required: "Lead, needs checking",
+};
+export const EMPLOYMENT_LABEL: Record<string, string> = {
+  full_time: "Full-time", part_time: "Part-time", contract: "Contract", freelance: "Freelance", internship: "Internship",
+  consultancy: "Consultancy", temporary: "Temporary", unknown: "Not stated",
+};
 export const STAGE_LABEL: Record<string, string> = {
   interested: "Interested", saved: "Saved", applied: "Applied", recruiter_contacted: "Recruiter contacted",
   assessment: "Assessment", interview_scheduled: "Interview scheduled", interview_completed: "Interview completed",
