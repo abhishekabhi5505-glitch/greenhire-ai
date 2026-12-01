@@ -3,11 +3,14 @@
 A job discovery and career intelligence platform for sustainability, ESG, carbon markets, CDR and climate roles worldwide.
 It finds jobs from permitted sources, verifies them, labels remote eligibility honestly (including "open to India"), and scores each job against your CV with a breakdown you can inspect.
 
-**Status: Phases 1 to 3 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
+**Status: Phases 1 to 4 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
 
 | Works now | Not built yet |
 |---|---|
-| Backend with health checks (DB, pgvector, Redis, configured services) | CV upload (Phase 4), agents (Phase 5) |
+| Backend with health checks (DB, pgvector, Redis, configured services) | Agents (Phase 5) |
+| CV upload (PDF, DOCX, TXT) with file checks, private storage, delete | Claude parsing needs `ANTHROPIC_API_KEY` and your consent |
+| CV parsing with a climate/ESG skill taxonomy; every skill links to the CV line it came from | |
+| Profiles: build from a CV, edit everything, demo profile, default profile, delete | |
 | Overview dashboard: 13 live counters and 7 charts, each with a table view, all counted from the database | |
 | Sign up, log in, log out, delete account; httpOnly session cookie, CSRF guard, rate limiting, audit log | |
 | Settings: name, AI-processing consent, matching weights (must total 100), account deletion | |
@@ -58,7 +61,7 @@ npm run dev
 cd backend && uv run pytest && uv run ruff check app tests
 cd frontend && npm run lint && npm run build
 # browser end-to-end test (needs both apps running)
-cd frontend && npm run test:e2e
+cd frontend && npm run test:e2e   # auth, settings, CV upload and profile editor
 ```
 
 ## Credentials

@@ -59,11 +59,28 @@ If `SUPABASE_JWT_SECRET` is set, Supabase access tokens are accepted too and map
 | DELETE | `/me` | user | `{confirm_email}`. Deletes the user, all owned rows (cascade) and uploaded files |
 | PATCH | `/sources/{key}` | admin | `{enabled}`. `409` when the source is unavailable or awaiting credentials |
 
+## Phase 4: CVs and profiles
+
+All endpoints need a signed-in user and only ever return that user's rows (other users' ids give `404`).
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/cvs` | Multipart `file` (PDF, DOCX or TXT, max `MAX_UPLOAD_MB`, default 10) and optional `profile_id`. Checks magic bytes, rejects macro files and zip bombs, stores with 0600 permissions. Parses immediately and returns the CV with `parsed_data`. Max 30 CVs, 20 uploads an hour |
+| GET | `/cvs` | List, newest first |
+| GET | `/cvs/{id}` | Detail with `parsed_data` and the first 4,000 characters of extracted text |
+| POST | `/cvs/{id}/reparse` | Parse again (for example after turning AI consent on) |
+| POST | `/cvs/{id}/apply` | `{profile_id?, overwrite}`. No `profile_id` creates a new profile. Without `overwrite`, only empty fields are filled and skills are added. `409` if the CV did not parse |
+| DELETE | `/cvs/{id}` | Deletes the row and the file |
+| GET / POST | `/profiles` | List, or create `{label, ...}`. Max 10 profiles. The first one becomes the default |
+| POST | `/profiles/demo` | Creates the editable demo profile (Abhishek Kumar sample data) |
+| GET / PATCH / DELETE | `/profiles/{id}` | `PATCH` takes any profile field, `skills: [{name}]` replaces the skill list, `is_default: true` makes it the default |
+
+Parsing: the rules parser runs on the server. The Claude parser (`ANTHROPIC_MODEL`, default `claude-opus-5-5`) runs only when the user has given AI consent and `ANTHROPIC_API_KEY` is set; any skill Claude returns without supporting text in the CV is dropped. If Claude fails or refuses, the rules parser is used and `parse_method` says so. Skills listed only under interests are reported as `interest_terms` and not counted as skills.
+
 ## Planned (by phase)
 
 | Phase | Endpoints |
 |---|---|
-| 4 | `POST /cvs` (multipart), `GET /cvs`, `DELETE /cvs/{id}`, `GET/POST/PATCH/DELETE /profiles` |
 | 5 | `POST /assistant/chat`, `GET /agents/runs` |
 | 6 | `GET /jobs` (filters + Boolean `q`), `GET /jobs/{id}`, `POST /discovery/run`, `PATCH /sources/{key}` (admin) |
 | 7 | `POST /jobs/{id}/verify`, `GET /jobs/{id}/match`, `PUT /me/weights` |
