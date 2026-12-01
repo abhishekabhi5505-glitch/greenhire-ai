@@ -22,3 +22,11 @@ export interface Preferences {
   theme: string; timezone: string; scoring_weights: Record<WeightKey, number>; notify_email: boolean; notify_in_app: boolean;
   min_match_for_alert: number; default_filters: Record<string, unknown>; active_profile_id: string | null;
 }
+
+export interface OverviewStats {
+  jobs: { total: number; new_today: number; new_this_week: number; verified_open: number; remote: number; hybrid: number; onsite: number; high_match: number };
+  me: { saved_jobs: number; applications_submitted: number; interviews: number; rejections: number; offers: number };
+  high_match_threshold: number;
+  generated_at: string;
+}
+export interface BreakdownRow { key: string; count: number }
