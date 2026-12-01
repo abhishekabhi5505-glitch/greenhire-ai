@@ -11,3 +11,14 @@ export interface Health {
   checks: Record<string, { ok: boolean; [k: string]: unknown }>;
   integrations_configured: Record<string, boolean>;
 }
+
+export interface User {
+  id: string; email: string; full_name: string | null; role: "user" | "admin"; auth_provider: string;
+  ai_processing_consent: boolean; ai_consent_at: string | null; created_at: string;
+}
+
+export type WeightKey = "technical_skills" | "experience" | "education" | "industry" | "location" | "seniority";
+export interface Preferences {
+  theme: string; timezone: string; scoring_weights: Record<WeightKey, number>; notify_email: boolean; notify_in_app: boolean;
+  min_match_for_alert: number; default_filters: Record<string, unknown>; active_profile_id: string | null;
+}

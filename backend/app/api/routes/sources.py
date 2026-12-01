@@ -1,9 +1,13 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import require_admin
 from app.db.session import get_db
-from app.models import JobSource
+from app.models import JobSource, User
+from app.models.enums import SourceStatus
+from app.services.audit import audit
 from app.services.source_registry import sync_sources
 
 router = APIRouter(prefix="/sources", tags=["sources"])
@@ -20,3 +24,23 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
          "last_success_at": r.last_success_at, "last_error": r.last_error, "jobs_found_total": r.jobs_found_total}
         for r in rows
     ]
+
+
+class SourceToggle(BaseModel):
+    enabled: bool
+
+
+@router.patch("/{key}")
+def toggle_source(key: str, body: SourceToggle, request: Request, admin: User = Depends(require_admin),
+                  db: Session = Depends(get_db)) -> dict:
+    row = db.scalar(select(JobSource).where(JobSource.key == key))
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown source")
+    usable = row.status not in (SourceStatus.unavailable, SourceStatus.awaiting_credentials)
+    if body.enabled and not usable:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Cannot enable: {row.status_reason}")
+    row.enabled = body.enabled
+    audit(db, "admin.source_toggled", admin.id, request, entity_type="job_source", entity_id=key,
+          enabled=body.enabled)
+    db.commit()
+    return {"key": key, "enabled": row.enabled}

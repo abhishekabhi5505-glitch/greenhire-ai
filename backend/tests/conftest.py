@@ -3,6 +3,7 @@ import os
 # Tests run against a dedicated database so they never touch development data.
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://greenhire:greenhire@localhost:5432/greenhire_test")
 os.environ.setdefault("ENVIRONMENT", "test")
+os.environ.setdefault("JWT_SECRET", "test-secret-that-is-long-enough-for-hs256-ok")
 
 import pytest
 from fastapi.testclient import TestClient

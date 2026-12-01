@@ -25,12 +25,29 @@ Returns the source registry, synced from `app/integrations/catalog.py` and the c
 | `enabled` | Whether discovery runs use it. Unusable sources are always disabled |
 | `credential_env_vars` | Environment variables the source needs |
 
+## Phase 3: auth and account
+
+Sessions: login and register set an httpOnly, SameSite=Lax cookie (`gh_session`) and also return `access_token` for API clients, who send `Authorization: Bearer <token>`.
+Cookie-authenticated writes (POST/PATCH/DELETE) must include the header `X-GreenHire-Client: 1` (CSRF guard). Auth endpoints are rate limited per IP (default 10/min, `429` when exceeded).
+If `SUPABASE_JWT_SECRET` is set, Supabase access tokens are accepted too and mapped to a local user.
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| POST | `/auth/register` | none | `{email, password, full_name?}`. Password ≥10 chars, mixed. `409` if email exists. Emails in `ADMIN_EMAILS` get the admin role |
+| POST | `/auth/login` | none | `{email, password}`. Same `401` message for unknown email and wrong password |
+| POST | `/auth/logout` | none | Clears the cookie |
+| GET | `/auth/me` | user | Current user |
+| PATCH | `/me` | user | `{full_name?, ai_processing_consent?}`. Consent changes are timestamped and audited |
+| GET | `/me/preferences` | user | Theme, timezone, scoring weights, alert settings |
+| PATCH | `/me/preferences` | user | `scoring_weights` must contain all six keys and total 100 (`422` otherwise) |
+| DELETE | `/me` | user | `{confirm_email}`. Deletes the user, all owned rows (cascade) and uploaded files |
+| PATCH | `/sources/{key}` | admin | `{enabled}`. `409` when the source is unavailable or awaiting credentials |
+
 ## Planned (by phase)
 
 | Phase | Endpoints |
 |---|---|
 | 2 | `GET /stats/overview`, `GET /stats/breakdown?by=country|industry|arrangement|source|experience|posted|application_status` |
-| 3 | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `DELETE /me` |
 | 4 | `POST /cvs` (multipart), `GET /cvs`, `DELETE /cvs/{id}`, `GET/POST/PATCH/DELETE /profiles` |
 | 5 | `POST /assistant/chat`, `GET /agents/runs` |
 | 6 | `GET /jobs` (filters + Boolean `q`), `GET /jobs/{id}`, `POST /discovery/run`, `PATCH /sources/{key}` (admin) |

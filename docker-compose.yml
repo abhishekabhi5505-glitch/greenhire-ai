@@ -20,7 +20,8 @@ services:
     depends_on: { db: { condition: service_healthy }, redis: { condition: service_started } }
   # worker and beat services are added in Phase 10 (scheduled discovery)
   frontend:
-    build: { context: ./frontend, args: { NEXT_PUBLIC_API_URL: "http://localhost:8000/api/v1" } }
+    build: { context: ./frontend, args: { BACKEND_URL: "http://backend:8000" } }
+    environment: { BACKEND_URL: "http://backend:8000" }
     ports: ["3000:3000"]
     depends_on: [backend]
 volumes:
