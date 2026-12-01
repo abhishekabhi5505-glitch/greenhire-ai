@@ -25,6 +25,22 @@ Returns the source registry, synced from `app/integrations/catalog.py` and the c
 | `enabled` | Whether discovery runs use it. Unusable sources are always disabled |
 | `credential_env_vars` | Environment variables the source needs |
 
+## Phase 2: dashboard
+
+Both endpoints need a signed-in user. The job pool is shared; personal figures (saved jobs, applications, high-match) only count the caller's own rows.
+Duplicates (`duplicate_of_id` set) are never counted, and test fixtures (`is_fixture`) are excluded outside `ENVIRONMENT=test`.
+
+### `GET /stats/overview`
+```json
+{"jobs":{"total":0,"new_today":0,"new_this_week":0,"verified_open":0,"remote":0,"hybrid":0,"onsite":0,"high_match":0},
+ "me":{"saved_jobs":0,"applications_submitted":0,"interviews":0,"rejections":0,"offers":0},
+ "high_match_threshold":80,"generated_at":"2026-12-01T10:00:00Z"}
+```
+`verified_open` counts *verified open* and *closing soon*. `onsite` includes field-based roles. `high_match` counts jobs scoring 80+ for any of the caller's profiles, excluding expired or removed jobs.
+
+### `GET /stats/breakdown?by=<dimension>&limit=12`
+`by` is one of `country`, `industry`, `arrangement`, `source`, `experience`, `posted`, `application_status`. Returns `[{"key": "...", "count": n}]`, largest first. Beyond `limit`, the tail folds into `{"key":"other"}`. `posted` always returns the last 30 days (publication date, or discovery date when the source gives none). `application_status` always returns all ten stages.
+
 ## Phase 3: auth and account
 
 Sessions: login and register set an httpOnly, SameSite=Lax cookie (`gh_session`) and also return `access_token` for API clients, who send `Authorization: Bearer <token>`.
@@ -47,7 +63,6 @@ If `SUPABASE_JWT_SECRET` is set, Supabase access tokens are accepted too and map
 
 | Phase | Endpoints |
 |---|---|
-| 2 | `GET /stats/overview`, `GET /stats/breakdown?by=country|industry|arrangement|source|experience|posted|application_status` |
 | 4 | `POST /cvs` (multipart), `GET /cvs`, `DELETE /cvs/{id}`, `GET/POST/PATCH/DELETE /profiles` |
 | 5 | `POST /assistant/chat`, `GET /agents/runs` |
 | 6 | `GET /jobs` (filters + Boolean `q`), `GET /jobs/{id}`, `POST /discovery/run`, `PATCH /sources/{key}` (admin) |

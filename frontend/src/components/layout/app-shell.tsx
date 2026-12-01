@@ -51,10 +51,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isAdmin = user.role === "admin";
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
-      <aside className="hidden lg:flex flex-col gap-6 border-r border-border bg-surface px-3 py-4 sticky top-0 h-dvh overflow-y-auto">
-        <div className="px-2"><Brand /></div>
-        <NavLinks isAdmin={isAdmin} />
-      </aside>
+      <div className="hidden lg:block border-r border-border bg-surface">
+        <aside className="flex flex-col gap-6 px-3 py-4 sticky top-0 h-dvh overflow-y-auto">
+          <div className="px-2"><Brand /></div>
+          <NavLinks isAdmin={isAdmin} />
+        </aside>
+      </div>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
