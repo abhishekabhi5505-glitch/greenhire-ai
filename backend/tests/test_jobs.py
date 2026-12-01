@@ -178,6 +178,19 @@ def test_google_jobs_links_to_listed_apply_page(monkeypatch):
 
 
 @respx.mock
+def test_google_jobs_always_sends_location_and_drops_jobs_word(monkeypatch):
+    from pydantic import SecretStr
+
+    from app.core.config import get_settings
+    monkeypatch.setattr(get_settings(), "serpapi_api_key", SecretStr("k"))
+    route = respx.get(url__startswith="https://serpapi.com/search.json").mock(
+        return_value=httpx.Response(200, json={"jobs_results": []}))
+    list(_connector("google_jobs", {}).fetch(["carbon markets jobs"]))
+    sent = [(c.request.url.params["q"], c.request.url.params.get("location")) for c in route.calls]
+    assert sent == [("carbon markets", "India"), ("carbon markets", "United States")]
+
+
+@respx.mock
 def test_site_search_marks_leads_for_verification(monkeypatch):
     from pydantic import SecretStr
 

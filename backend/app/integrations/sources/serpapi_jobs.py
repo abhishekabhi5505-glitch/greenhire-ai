@@ -10,6 +10,10 @@ from app.core.config import get_settings
 from app.integrations.sources.base import Connector, NotConfigured, RawJob, employment
 from app.models.enums import WorkArrangement
 
+JOBS_WORD = re.compile(r"\s+\b(jobs?|vacanc(y|ies)|openings?)\s*$", re.IGNORECASE)
+# Google Jobs often returns nothing without a location, so every query is sent with one. Each query x location
+# is one SerpAPI search: 4 queries x 2 places = 8 searches a day, inside the free plan.
+DEFAULT_LOCATIONS = ["India", "United States"]
 REL = re.compile(r"(\d+)\+?\s*(hour|day|week|month)s?\s+ago", re.IGNORECASE)
 
 
@@ -29,12 +33,12 @@ class GoogleJobsConnector(Connector):
         key = get_settings().serpapi_api_key
         if not key:
             raise NotConfigured("Set SERPAPI_API_KEY")
-        locations = self.config.get("locations", ["India", None])  # None = no location filter
+        locations = [loc for loc in self.config.get("locations") or DEFAULT_LOCATIONS if loc]
         for q in queries:
+            q = JOBS_WORD.sub("", q).strip()  # "carbon markets jobs" finds nothing on Google Jobs; "carbon markets" does
             for loc in locations:
-                params = {"engine": "google_jobs", "q": q, "hl": "en", "api_key": key.get_secret_value()}
-                if loc:
-                    params["location"] = loc
+                params = {"engine": "google_jobs", "q": q, "location": loc, "hl": "en",
+                          "api_key": key.get_secret_value()}
                 data = self.get_json(self.URL, params=params)
                 for j in data.get("jobs_results", []):
                     opts = [o for o in j.get("apply_options") or [] if o.get("link")]
