@@ -25,5 +25,6 @@ Target setup: **Vercel** (frontend), **Render or Railway** (API + Celery worker 
 3. Deploy. No secrets belong in the frontend.
 
 ## 4. After deploy
-* Open `/admin` to confirm which sources are live and which are waiting for keys.
+* Open `/admin/integrations` to see which keys are set and run a connection check; set usage limits for paid providers (for example SerpAPI's monthly searches). Open `/admin/sources` to see which sources are live.
+* `/admin` shows database, Redis and background-worker health. If the last hourly alerts run is more than two hours old, the worker or beat is not running.
 * `GET /api/v1/health` should return `"status":"ok"`.

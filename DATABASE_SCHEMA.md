@@ -347,6 +347,7 @@ Extra indexes: ix_job_matches_score
 | extraction_confidence | FLOAT | no |  |
 | duplicate_of_id | UUID | yes | FK → jobs.id (SET NULL), indexed |
 | is_fixture | BOOLEAN | no |  |
+| dedupe_exempt | BOOLEAN | no | An admin said this is not a duplicate; automatic dedupe leaves it alone |
 | raw | JSONB | no |  |
 | embedding | VECTOR(384) | yes |  |
 | created_at | DATETIME | no |  |
@@ -510,6 +511,23 @@ Composite unique: uq_saved_jobs_user_id
 2. `(source_id, external_id)` unique per source.
 3. `content_hash` of normalised title + company + location.
 4. Fuzzy match (rapidfuzz) on title and company within 30 days; the newer row gets `duplicate_of_id`.
+
+## error_logs
+
+Unhandled server errors, for the admin error log. Request bodies are never stored.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | UUID | no | PK |
+| method | VARCHAR(10) | no |  |
+| path | VARCHAR(500) | no |  |
+| error_type | VARCHAR(120) | no |  |
+| message | TEXT | no | Up to 2,000 characters |
+| traceback | TEXT | yes | Last 6,000 characters |
+| user_id | UUID | yes | FK → users.id (SET NULL) |
+| created_at | DATETIME | no | indexed |
+
+`api_integrations` holds the admin switches for each external provider: `enabled`, `quota_limit` and `quota_period` (day or month), and in `config` the chosen Claude model and the last numbers the provider reported (for SerpAPI, searches left). It never holds a key; keys come from environment variables.
 
 ## History
 

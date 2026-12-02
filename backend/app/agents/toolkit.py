@@ -22,6 +22,7 @@ from app.agents.career import profile_skills, skill_gaps
 from app.agents.taxonomy import find_terms, normalize_skill
 from app.core.config import get_settings
 from app.models import CandidateProfile, Company, CVDocument, Job
+from app.services import ai_settings
 from app.services.cv_ai import AIUnavailable, ai_available
 
 log = logging.getLogger(__name__)
@@ -416,7 +417,7 @@ def polish(kind: str, f: dict, job: Job, rules_text: str, recruiter: str | None,
     s = get_settings()
     if client is None:
         if not ai_available():
-            raise AIUnavailable("ANTHROPIC_API_KEY is not set")
+            raise AIUnavailable(ai_settings.blocked() or "ANTHROPIC_API_KEY is not set")
         client = anthropic.Anthropic(api_key=s.anthropic_api_key.get_secret_value(), timeout=90.0, max_retries=2)
     job_data = {"title": job.title, "company": job.company_name, "recruiter_name": recruiter,
                 "description": (job.description or "")[:4000]}
@@ -424,7 +425,7 @@ def polish(kind: str, f: dict, job: Job, rules_text: str, recruiter: str | None,
               f"{json.dumps(job_data, ensure_ascii=False)}\n</job>\n<draft>\n{rules_text}\n</draft>\n\n"
               f"Rewrite the draft as {LENGTH[kind]}. Keep every [placeholder] the draft has unless the facts fill it.")
     try:
-        res = client.messages.parse(model=s.anthropic_model, max_tokens=2000, system=SYSTEM,
+        res = client.messages.parse(model=ai_settings.model(), max_tokens=2000, system=SYSTEM,
                                     messages=[{"role": "user", "content": prompt}], output_format=AIDraft)
     except anthropic.APIConnectionError as exc:
         raise AIUnavailable(f"Could not reach the Anthropic API: {exc}") from exc

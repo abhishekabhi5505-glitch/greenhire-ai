@@ -204,8 +204,29 @@ Remote agent rules: `india_eligible` is `true` only when the posting says worldw
 
 **Email.** Sent only to the account's own address, only when the user leaves email alerts on, and only when Resend or SMTP is configured. Every attempt is stored with its delivery status and error.
 
-## Planned (by phase)
+## Phase 11: admin and monitoring
 
-| Phase | Endpoints |
-|---|---|
-| 11 | `/admin/*` |
+Every route needs the admin role (403 otherwise) and every change is written to `audit_logs` with the admin's id and IP.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/overview` | Users, jobs by status, duplicates, sources on and failing, agent runs in 24 hours by status, server errors and failed emails in 7 days |
+| GET | `/admin/health` | Database size, version, pgvector, connections, migration; row counts and sizes for the main tables; Redis memory; the last alerts, scheduler, discovery and verification runs |
+| GET | `/admin/users?q=&page=&size=` | Search by email or name. No password hashes |
+| PATCH | `/admin/users/{id}` | `{role?: user\|admin, is_active?}`. You cannot change yourself; the last active admin cannot be demoted. Disabling signs the person out at once |
+| GET | `/admin/integrations` | Each provider: env var names (never values), configured, enabled, status, last check, usage this period and limit, provider-reported numbers, the sources that use it, and for Anthropic the model |
+| PATCH | `/admin/integrations/{key}` | `{enabled?, quota_limit?, clear_quota?, quota_period?: day\|month, model?}` (`model` only for `anthropic`, from an allowlist) |
+| POST | `/admin/integrations/{key}/check` | One cheap real call: Anthropic model lookup, SerpAPI account (searches left), SMTP connect and sign-in without sending. 409 if not configured or the provider has no free check. 20 an hour |
+| POST | `/admin/integrations/email/test` | Sends one email to the signed-in admin only. 5 an hour |
+| GET | `/admin/runs?agent=&status=&days=&page=&size=` | Agent runs with the user's email and counts by agent and status |
+| GET | `/admin/runs/{id}` | Adds `input` and `output_summary` |
+| GET | `/admin/duplicates?page=&size=` | Each hidden duplicate with the original shown in its place |
+| POST | `/admin/duplicates/{job_id}/unlink` | Shows the job again and marks it so dedupe does not relink it; recorded in `job_history` |
+| POST | `/admin/jobs/reprocess` | `{steps: [classify, eligibility, dedupe, verify]}` → 202, runs in the background; each step is an agent run. 6 an hour |
+| GET | `/admin/errors?kind=server\|agent\|source\|email&days=` | One feed of unhandled server errors (with traceback), failed agent runs, failing sources and emails that were not sent |
+| GET | `/admin/audit?action=&page=&size=` | The audit log, filterable by action prefix (for example `admin.`) |
+
+**Switches and limits.** A provider that is turned off, or that reached its limit, is not called: discovery skips its sources with the reason, email alerts stay in the app, and Claude features fall back to their no-AI mode. Usage is counted from GreenHire's own records (requests logged by discovery runs, tokens recorded by agent runs, emails attempted), so it only covers this app's calls. SerpAPI's own numbers, shown after a check, cover every app that uses the key.
+
+**Errors.** An unhandled exception returns `500 {"detail": "Something went wrong on our side. It has been logged."}` and is stored in `error_logs`. Request bodies are never stored.
+

@@ -65,7 +65,7 @@ const countChange = async (p, ok) => { for (let i = 0; i < 60; i++) { const t = 
     const a = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage(); a.on('pageerror', e => errs.push(e.message));
     await a.goto(BASE + '/login'); await a.fill('#email', process.env.E2E_ADMIN_EMAIL); await a.fill('#password', process.env.E2E_ADMIN_PASSWORD);
     await a.click('button[type=submit]'); await a.waitForURL(/\/overview/);
-    await a.goto(BASE + '/admin'); await a.waitForSelector('text=Run discovery on all enabled sources');
+    await a.goto(BASE + '/admin/sources'); await a.waitForSelector('text=Run discovery on all enabled sources');
     await a.waitForSelector('text=/Last run:/'); await a.waitForSelector('text=Terms:');
     await a.waitForSelector('text=Check if jobs are still open'); await a.click('button:has-text("Link duplicate listings")');
     await a.waitForSelector('text=/Linked \\d+ duplicate/');

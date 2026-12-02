@@ -23,7 +23,7 @@
 |---|---|
 | `app/core/config.py` | Typed settings from environment variables. No secrets in code. |
 | `app/db/` | Engine, session, declarative base with naming conventions and timestamps |
-| `app/models/` | 26 tables, see DATABASE_SCHEMA.md |
+| `app/models/` | 27 tables, see DATABASE_SCHEMA.md |
 | `app/integrations/catalog.py` | The source registry: every source, its access method, required credentials and why blocked sources are blocked |
 | `app/integrations/status.py` | Computes each source's status from code + env. A source is never "integrated" unless its connector exists and its keys are set |
 | `app/integrations/sources/` | One connector per source, all implementing `fetch(query) -> list[RawJob]`. Shared HTTP client with a named user agent, timeouts, Redis pacing per host and robots.txt checks (`integrations/http.py`) |
@@ -35,6 +35,8 @@
 | `app/agents/` | The eight agents (Phase 5) |
 | `app/services/` | Business logic used by routes, agents and workers |
 | `app/workers/celery_app.py` | Celery worker and beat: `greenhire.tick` every 5 minutes runs due schedules (with a Redis lock per schedule), `greenhire.alerts` hourly |
+| `app/services/integrations.py`, `services/ai_settings.py` | External providers: configured or not (from env), admin on/off switches, usage counted from GreenHire's own records against optional daily or monthly limits, live checks, and the Claude model. Discovery, email and Claude calls all ask these before calling out |
+| `app/services/admin.py`, `api/routes/admin.py` | Admin overview, database health, the combined error feed, duplicates and reprocessing. Every admin route needs the admin role and every change is audited. Unhandled server errors are stored in `error_logs` by an exception handler in `main.py`; the client only sees a generic message |
 | `app/services/schedules.py`, `services/notify.py` | Scheduled pipeline (discover, dedupe, verify, match, notify), alerts, in-app and email notifications with stored delivery status |
 
 ## Agents

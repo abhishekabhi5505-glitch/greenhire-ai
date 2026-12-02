@@ -3,7 +3,7 @@
 A job discovery and career intelligence platform for sustainability, ESG, carbon markets, CDR and climate roles worldwide.
 It finds jobs from permitted sources, verifies them, labels remote eligibility honestly (including "open to India"), and scores each job against your CV with a breakdown you can inspect.
 
-**Status: Phases 1 to 10 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
+**Status: Phases 1 to 11 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
 
 | Works now | Not built yet |
 |---|---|
@@ -18,7 +18,7 @@ It finds jobs from permitted sources, verifies them, labels remote eligibility h
 | Toolkit: CV analyser, ATS keyword check, tailored CV, cover letter, recruiter email, LinkedIn note, interview prep and a 90-day roadmap; edit, copy and download as DOCX, PDF or text. Drafts use only facts from your profile and are never sent | Claude polish of letters and notes needs `ANTHROPIC_API_KEY` and your consent |
 | Scheduled runs (every 3, 6 or 12 hours, daily or weekly in your time zone) that discover, link duplicates, verify, score and notify you about matches above your threshold; Celery worker and beat | Needs the worker and beat running (Docker Compose starts them) |
 | Notification centre with unread badge; follow-up, deadline and saved-search alerts, each sent once; "Save search" on every jobs page | Email alerts need `SMTP_FROM` plus Resend or SMTP settings |
-| Admin: run discovery for all or one source, enable or disable sources, see last run, errors and each source's terms | |
+| Admin: overview with counts and database, Redis and background-worker health; users (make admin, disable, which signs them out); sources; API connections with live checks (Anthropic, SerpAPI, SMTP), on/off switches and daily or monthly usage limits that pause calls when reached; Claude model choice; agent runs with input and output; reprocess jobs; linked duplicates with "Not a duplicate"; one error log for server errors, failed runs, failing sources and unsent emails; the audit log | Tavily, Adzuna, ReliefWeb and Himalayas have no free check call, so their next run shows whether a key works |
 | Agents with a run log: Specialist (sector tags with evidence), Remote (where a job can be done from, incl. "open to India"), Career Intelligence (skill gaps from stored jobs), Application Assistant (fit checklist) | |
 | AI Career Assistant: answers only from GreenHire data with real links; plain search mode without a key | Claude answers need `ANTHROPIC_API_KEY`; profile use needs consent |
 | CV upload (PDF, DOCX, TXT) with file checks, private storage, delete | Claude parsing needs `ANTHROPIC_API_KEY` and your consent |
@@ -27,8 +27,8 @@ It finds jobs from permitted sources, verifies them, labels remote eligibility h
 | Overview dashboard: 13 live counters and 7 charts, each with a table view, all counted from the database | |
 | Sign up, log in, log out, delete account; httpOnly session cookie, CSRF guard, rate limiting, audit log | |
 | Settings: name, AI-processing consent, matching weights (must total 100), account deletion | |
-| Full 26-table data model with migrations | |
-| Source registry: 51 sources with honest status and reasons | Wider admin (Phase 11) |
+| Full 27-table data model with migrations | |
+| Source registry: 51 sources with honest status and reasons | |
 | Frontend shell: landing page, all 12 sections, light and dark mode, mobile menu | Pages for unbuilt features say so plainly and show no fake data |
 
 ## Stack
@@ -84,6 +84,7 @@ cd frontend && npm run test:e2e:companies   # Potential Employers, company pages
 cd frontend && npm run test:e2e:notifications  # saved search, schedule, a real scheduled run and its alert (needs source access, a few minutes)
 cd frontend && npm run test:e2e:tracker     # board drag and drop, history, drafts, export, CV and ATS check (needs jobs)
 cd frontend && npm run test:e2e:jobs        # needs jobs in the DB; set E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD to check admin controls
+cd frontend && npm run test:e2e:admin       # admin pages; set E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD (the email must be in ADMIN_EMAILS)
 ```
 
 ## Credentials
@@ -103,7 +104,7 @@ Nothing is required to run Phase 1. These unlock features as they are built:
 
 ## Getting jobs in
 
-Log in with an account listed in `ADMIN_EMAILS`, open **Admin** and press **Run discovery on all enabled sources** (or `POST /api/v1/discovery/run`). The keyless sources work straight away. Remotive is off by default: its terms forbid showing its jobs behind a sign-up, and GreenHire needs a login.
+Log in with an account listed in `ADMIN_EMAILS`, open **Admin**, then **Sources**, and press **Run discovery on all enabled sources** (or `POST /api/v1/discovery/run`). The keyless sources work straight away. Remotive is off by default: its terms forbid showing its jobs behind a sign-up, and GreenHire needs a login.
 
 ## Docs
 

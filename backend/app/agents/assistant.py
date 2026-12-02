@@ -22,7 +22,7 @@ from app.agents.runtime import agent_run
 from app.agents.specialist import _hits as sector_hits
 from app.core.config import get_settings
 from app.models import Application, CandidateProfile, Job, JobSource, ProfileSkill, User
-from app.services import job_search
+from app.services import ai_settings, job_search
 from app.services.cv_ai import ai_available
 
 log = logging.getLogger(__name__)
@@ -228,7 +228,7 @@ def _claude(ctx: Ctx, messages: list[dict], consent: bool, client: anthropic.Ant
     convo = list(messages)
     tokens, warnings = 0, []
     for _ in range(MAX_TOOL_ROUNDS):
-        resp = client.messages.create(model=s.anthropic_model, max_tokens=4000, system=system, tools=tools,
+        resp = client.messages.create(model=ai_settings.model(), max_tokens=4000, system=system, tools=tools,
                                       thinking={"type": "adaptive"}, messages=convo)
         tokens += (resp.usage.input_tokens or 0) + (resp.usage.output_tokens or 0)
         if resp.stop_reason == "refusal":
