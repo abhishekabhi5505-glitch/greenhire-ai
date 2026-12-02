@@ -19,7 +19,13 @@ INTERVAL = {"per-year-salary": "annual", "per-month-salary": "monthly", "per-hou
 
 class ATSConnector(Connector):
     def boards(self) -> list[dict]:
-        return BOARDS + [b for b in self.config.get("boards", []) if isinstance(b, dict)]
+        seen = set()
+        out = []
+        for b in BOARDS + [b for b in self.config.get("boards", []) if isinstance(b, dict)]:
+            if (b["ats"], b["slug"].lower()) not in seen:
+                seen.add((b["ats"], b["slug"].lower()))
+                out.append(b)
+        return out
 
     def fetch(self, queries):
         failed = 0
@@ -35,7 +41,8 @@ class ATSConnector(Connector):
             raise ConnectorError("Every employer board failed")
 
     def _base(self, b, **kw) -> RawJob:
-        return RawJob(company_name=b["company"], sector_hint=b.get("sector"), company_is_climate=True, **kw)
+        return RawJob(company_name=b["company"], sector_hint=b.get("sector"), company_is_climate=b.get("climate", True),
+                      **kw)
 
     def _greenhouse(self, b):
         data = self.get_json(f"https://boards-api.greenhouse.io/v1/boards/{b['slug']}/jobs", params={"content": "true"})

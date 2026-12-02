@@ -105,3 +105,22 @@ export interface JobFit {
   matched_skills: string[]; missing_skills: string[]; note: string;
   checklist: { status: "ok" | "warn" | "info"; item: string; detail: string }[];
 }
+
+export interface CompanyItem {
+  id: string; name: string; org_type: string | null; country: string; categories: string[];
+  website: string | null; website_verified: boolean; careers_url: string | null; linkedin_url: string | null;
+  ats: { type: string; slug: string } | null; open_jobs: number; india_eligible_jobs: number;
+  is_watch_list: boolean; discovered_via: string | null; last_researched_at: string | null;
+}
+export interface PotentialEmployer extends CompanyItem {
+  rank: number; reasons: string[]; suggested_action: string; best_job: { id: string; title: string; score: number } | null;
+}
+export interface RecruiterItem {
+  id: string; name: string; designation: string | null; work_email: string | null; linkedin_url: string | null;
+  source_url: string; verification: "verified_public" | "unverified"; last_seen_at: string | null; notes: string | null;
+  company: { id: string; name: string } | null;
+}
+export interface CompanyDetail extends CompanyItem {
+  description: string | null; facts: { field: string; value: string; source: string | null; verified: boolean }[];
+  research_errors: string[]; jobs: JobItem[]; recruiters: RecruiterItem[];
+}

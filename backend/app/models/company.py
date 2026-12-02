@@ -25,6 +25,10 @@ class Company(TimestampMixin, Base):
     logo_url: Mapped[str | None] = mapped_column(String(800))
     description: Mapped[str | None] = mapped_column(Text)
     activities: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
+    categories: Mapped[list[str]] = mapped_column(ARRAY(String(40)), default=list)  # GreenHire's sector tags
+    # Where each researched fact came from: {website_verified, website_checked_at, description_source,
+    # careers_source, ats_source, errors: [...]}. A fact without a source is not shown.
+    research: Mapped[dict] = mapped_column(JSONB, default=dict)
     # Only documented claims: [{claim, source_url, retrieved_at}]
     portfolio_evidence: Mapped[list] = mapped_column(JSONB, default=list)
     ats_type: Mapped[str | None] = mapped_column(String(20))  # greenhouse | lever | ashby

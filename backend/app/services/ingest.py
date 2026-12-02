@@ -180,6 +180,9 @@ def ingest(db: Session, source: JobSource, raw: RawJob, keep_non_climate: bool =
         fuzzy = find_fuzzy_original(db, job)
         original = fuzzy.id if fuzzy else None
     job.duplicate_of_id = original
+    from app.services.companies import get_or_create  # avoids a circular import
+    company = get_or_create(db, raw.company_name, f"job listing on {source.name}")
+    job.company_id = company.id if company else None
     db.add(job)
     db.flush()
     return "duplicate" if original else "created"
