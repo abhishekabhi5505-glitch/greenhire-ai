@@ -111,7 +111,7 @@ def test_admin_cannot_enable_blocked_source(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "admin_emails", [email])
     _, r = register(client, email=email)
     assert r.json()["user"]["role"] == "admin"
-    client.get("/api/v1/sources")
+    client.get("/api/v1/sources", headers=bearer(r))
     res = client.patch("/api/v1/sources/linkedin", json={"enabled": True}, headers=bearer(r))
     assert res.status_code == 409
 

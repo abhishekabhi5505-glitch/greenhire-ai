@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     debug: bool = False
     api_prefix: str = "/api/v1"
+    # The interactive API docs are on in development and off in production unless this is true
+    api_docs_in_production: bool = False
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
 
     # Database / cache

@@ -165,7 +165,7 @@ function Schedules() {
             <div><dt className="text-xs text-muted">Last run</dt><dd>{when(s.last_run_at)}{s.last_status && <> · <Badge tone={s.last_status === "succeeded" ? "success" : s.last_status === "failed" ? "danger" : "warning"}>{s.last_status}</Badge></>}</dd></div>
             {s.last_run?.summary && "new_jobs" in s.last_run.summary && (
               <div data-testid="last-run"><dt className="text-xs text-muted">Last result</dt>
-                <dd>{String(s.last_run.summary.jobs_created ?? 0)} fetched, {String(s.last_run.summary.new_jobs)} new for you
+                <dd>{String(s.last_run.summary.jobs_created ?? 0)} added from sources, {String(s.last_run.summary.new_jobs)} new for you
                   {s.last_run.summary.matches_above_threshold != null && `, ${s.last_run.summary.matches_above_threshold} above your threshold`}</dd></div>
             )}
           </dl>

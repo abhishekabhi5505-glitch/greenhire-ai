@@ -3,7 +3,7 @@
 A job discovery and career intelligence platform for sustainability, ESG, carbon markets, CDR and climate roles worldwide.
 It finds jobs from permitted sources, verifies them, labels remote eligibility honestly (including "open to India"), and scores each job against your CV with a breakdown you can inspect.
 
-**Status: Phases 1 to 11 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
+**Status: all 12 phases complete.** Every acceptance criterion is checked, with evidence, in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md). See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
 
 | Works now | Not built yet |
 |---|---|
@@ -44,7 +44,7 @@ Prerequisites: Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22+, Postgre
 ```bash
 cp .env.example .env          # fill in what you have; everything is optional for Phase 1
 docker compose up --build
-# frontend http://localhost:3000   API docs http://localhost:8000/api/docs
+# frontend http://localhost:3000   API docs http://localhost:8000/api/docs (development only)
 ```
 
 ### Option B: run services yourself
@@ -75,7 +75,9 @@ npm run dev
 ### Tests and lint
 
 ```bash
-cd backend && uv run pytest && uv run ruff check app tests
+cd backend && uv run pytest && uv run ruff check app tests scripts
+# performance check on 20,000 synthetic jobs in a separate *_perf database (see the script's header)
+cd backend && PYTHONPATH=. uv run python scripts/perf_check.py --jobs 20000
 cd frontend && npm run lint && npm run build
 # browser end-to-end test (needs both apps running)
 cd frontend && npm run test:e2e   # auth, settings, CV upload and profile editor
@@ -84,6 +86,7 @@ cd frontend && npm run test:e2e:companies   # Potential Employers, company pages
 cd frontend && npm run test:e2e:notifications  # saved search, schedule, a real scheduled run and its alert (needs source access, a few minutes)
 cd frontend && npm run test:e2e:tracker     # board drag and drop, history, drafts, export, CV and ATS check (needs jobs)
 cd frontend && npm run test:e2e:jobs        # needs jobs in the DB; set E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD to check admin controls
+cd frontend && npm run test:e2e:full        # the whole journey, one acceptance criterion per step (needs an admin account and source access, ~4 min)
 cd frontend && npm run test:e2e:admin       # admin pages; set E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD (the email must be in ADMIN_EMAILS)
 ```
 
@@ -108,4 +111,4 @@ Log in with an account listed in `ADMIN_EMAILS`, open **Admin**, then **Sources*
 
 ## Docs
 
-[ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+[ARCHITECTURE.md](ARCHITECTURE.md) · [Acceptance and test results](docs/ACCEPTANCE.md) · [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [Implementation plan](docs/IMPLEMENTATION_PLAN.md)

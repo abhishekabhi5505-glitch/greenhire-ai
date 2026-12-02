@@ -8,3 +8,6 @@ backend/storage/
 node_modules/
 .next/
 frontend/.env.local
+dump.rdb
+*.rdb
+celerybeat-schedule*

@@ -25,7 +25,9 @@ def test_blocked_portals_are_never_marked_integrated():
 
 def test_sources_without_connector_are_unavailable_not_integrated(client):
     # Other tests add "fixture-*" sources to the shared test database; every catalog source must be listed.
-    rows = [r for r in client.get("/api/v1/sources").json() if not r["key"].startswith("fixture-")]
+    from tests.test_auth import bearer, register
+    _, r = register(client)
+    rows = [r for r in client.get("/api/v1/sources", headers=bearer(r)).json() if not r["key"].startswith("fixture-")]
     assert {r["key"] for r in rows} == {s.key for s in SOURCES}
     for row in rows:
         if row["status"] == "fully_integrated":

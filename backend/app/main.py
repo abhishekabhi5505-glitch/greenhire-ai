@@ -38,8 +38,9 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan,
-              docs_url="/api/docs", openapi_url="/api/openapi.json")
+_docs = not settings.is_production or settings.api_docs_in_production
+app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan, redoc_url=None,
+              docs_url="/api/docs" if _docs else None, openapi_url="/api/openapi.json" if _docs else None)
 
 
 @app.middleware("http")

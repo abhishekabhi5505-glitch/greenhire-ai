@@ -18,7 +18,7 @@ from app.models.enums import EmploymentType, ExperienceLevel, RemoteScope, Verif
 from app.services import discovery, ingest, matching
 from app.services.audit import audit
 from app.services.boolean_query import QueryError, parse, terms
-from app.services.job_search import HIDDEN_STATUSES, search_page, summary
+from app.services.job_search import HIDDEN_STATUSES, open_jobs, search_page, summary
 from app.services.visibility import visible_jobs
 
 router = APIRouter(tags=["jobs"])
@@ -77,8 +77,7 @@ def list_jobs(
         if profile is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Sorting by match needs a profile. Create one first.")
         # Scores are stored per profile; bring every open job's score up to date, then sort by it.
-        matching.ensure(db, profile, list(db.scalars(select(Job).where(visible_jobs(),
-                        Job.verification_status.not_in(HIDDEN_STATUSES)))), _weights(user))
+        matching.ensure_all(db, profile, open_jobs(), _weights(user))
         db.commit()
         match_ctx = profile.id
     rows, total = search_page(db, f, sort, page, page_size, match_profile_id=match_ctx)

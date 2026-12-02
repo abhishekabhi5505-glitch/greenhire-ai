@@ -5,10 +5,14 @@ A part that cannot be judged (the posting does not say, or the profile is empty 
 weight is shared by the others. Nothing is guessed to fill a gap, and the response says what was left out.
 """
 import re
+import uuid
 from datetime import datetime
+from functools import lru_cache
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import cast, func, or_, select
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session, aliased
 
 from app.agents import specialist
 from app.agents.career import profile_sectors, profile_skills
@@ -103,10 +107,16 @@ def education_part(p: CandidateProfile, job: Job) -> dict:
     return _part(50 if need - have == 1 else 20, f"Mentions {DEGREE_NAME[need]}; you have {DEGREE_NAME[have]}")
 
 
+@lru_cache(maxsize=256)
+def _classify_profile_text(text: str) -> tuple[str, ...]:
+    """Classifying the profile text is the slow part of scoring, and it is the same for every job."""
+    return tuple(specialist.classify(text, None)["categories"]) if text else ()
+
+
 def _profile_sectors(p: CandidateProfile) -> list[str]:
     text = " ".join(filter(None, [p.headline, p.summary, " ".join(p.target_roles or [])]))
     out = list(profile_sectors(p))
-    for c in specialist.classify(text, None)["categories"] if text else []:
+    for c in _classify_profile_text(text):
         if c not in out:
             out.append(c)
     return out
@@ -193,22 +203,26 @@ def compute(p: CandidateProfile, job: Job, weights: dict | None = None) -> dict:
     }
 
 
-def store(db: Session, p: CandidateProfile, job: Job, result: dict) -> JobMatch:
-    m = db.scalar(select(JobMatch).where(JobMatch.job_id == job.id, JobMatch.profile_id == p.id))
+def _values(result: dict) -> dict:
+    return {
+        "overall_score": float(result["overall_score"] if result["overall_score"] is not None else -1),
+        "component_scores": {**result["components"], "_coverage": result["coverage"], "_version": VERSION},
+        "weights_used": result["weights_used"], "matching_skills": result["matching_skills"],
+        "missing_skills": result["missing_skills"], "experience_gaps": result["gaps"],
+        "education_fit": result["components"]["education"]["detail"],
+        "location_fit": result["components"]["location"]["detail"],
+        "relevance_explanation": result["explanation"] or None, "recommendations": result["recommendations"],
+        "method": "rules",
+    }
+
+
+def store(db: Session, p: CandidateProfile, job: Job, result: dict, existing: JobMatch | None = None) -> JobMatch:
+    m = existing or db.scalar(select(JobMatch).where(JobMatch.job_id == job.id, JobMatch.profile_id == p.id))
     if m is None:
         m = JobMatch(job_id=job.id, profile_id=p.id, overall_score=0)
         db.add(m)
-    m.overall_score = float(result["overall_score"] if result["overall_score"] is not None else -1)
-    m.component_scores = {**result["components"], "_coverage": result["coverage"], "_version": VERSION}
-    m.weights_used = result["weights_used"]
-    m.matching_skills = result["matching_skills"]
-    m.missing_skills = result["missing_skills"]
-    m.experience_gaps = result["gaps"]
-    m.education_fit = result["components"]["education"]["detail"]
-    m.location_fit = result["components"]["location"]["detail"]
-    m.relevance_explanation = result["explanation"] or None
-    m.recommendations = result["recommendations"]
-    m.method = "rules"
+    for k, v in _values(result).items():
+        setattr(m, k, v)
     return m
 
 
@@ -227,9 +241,30 @@ def ensure(db: Session, p: CandidateProfile, jobs: list[Job], weights: dict | No
                                                                    JobMatch.job_id.in_(ids)))} if ids else {}
     for job in jobs:
         if _stale(have.get(job.id), p, job, w):
-            have[job.id] = store(db, p, job, compute(p, job, w))
+            have[job.id] = store(db, p, job, compute(p, job, w), have.get(job.id))
     db.flush()
     return have
+
+
+def ensure_all(db: Session, p: CandidateProfile, where, weights: dict | None = None, chunk: int = 500) -> int:
+    """Bring every job matching `where` up to date for this profile, loading only the jobs whose score is missing
+    or stale. Sorting 20,000 jobs by match then costs one query when nothing changed. Returns how many it scored."""
+    w = {k: int((weights or DEFAULT_WEIGHTS).get(k, 0)) for k in DEFAULT_WEIGHTS}
+    m = aliased(JobMatch)
+    stale = (select(Job.id).outerjoin(m, (m.job_id == Job.id) & (m.profile_id == p.id)).where(where).where(or_(
+        m.id.is_(None), m.updated_at < Job.updated_at, m.updated_at < p.updated_at,
+        m.weights_used != cast(w, JSONB), m.component_scores["_version"].astext != str(VERSION))))
+    ids = list(db.scalars(stale))
+    db.flush()
+    for i in range(0, len(ids), chunk):
+        jobs = db.scalars(select(Job).where(Job.id.in_(ids[i:i + chunk]))).all()
+        rows = [{"id": uuid.uuid4(), "job_id": j.id, "profile_id": p.id, **_values(compute(p, j, w))} for j in jobs]
+        stmt = pg_insert(JobMatch)
+        db.execute(stmt.on_conflict_do_update(
+            index_elements=["job_id", "profile_id"],
+            set_={**{k: stmt.excluded[k] for k in rows[0] if k not in ("id", "job_id", "profile_id")},
+                  "updated_at": func.now()}), rows)
+    return len(ids)
 
 
 def as_dict(m: JobMatch) -> dict:
