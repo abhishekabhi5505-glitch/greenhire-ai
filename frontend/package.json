@@ -11,7 +11,8 @@
     "test:e2e:assistant": "node e2e/assistant.e2e.js",
     "test:e2e:jobs": "node e2e/jobs.e2e.js",
     "test:e2e:companies": "node e2e/companies.e2e.js",
-    "test:e2e:tracker": "node e2e/tracker.e2e.js"
+    "test:e2e:tracker": "node e2e/tracker.e2e.js",
+    "test:e2e:notifications": "node e2e/notifications.e2e.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

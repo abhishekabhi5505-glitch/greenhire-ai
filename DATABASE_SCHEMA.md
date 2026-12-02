@@ -370,6 +370,7 @@ Extra indexes: ix_jobs_categories, ix_jobs_status_arr, ix_jobs_countries, ix_job
 | delivery_status | VARCHAR(20) | no |  |
 | delivery_error | TEXT | yes |  |
 | read_at | DATETIME | yes |  |
+| dedupe_key | VARCHAR(200) | yes | indexed. Stops the same reminder being sent twice |
 | created_at | DATETIME | no | indexed |
 
 ## profile_skills

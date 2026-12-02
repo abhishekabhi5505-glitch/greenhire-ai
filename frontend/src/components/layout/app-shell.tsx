@@ -3,6 +3,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Menu, Sprout, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import useSWR from "swr";
+import { fetcher } from "@/lib/api";
 import { logout, useUser } from "@/lib/auth";
 import { NAV } from "./nav";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -10,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 function NavLinks({ onNavigate, isAdmin }: { onNavigate?: () => void; isAdmin: boolean }) {
   const path = usePathname();
+  const { data: unread } = useSWR<{ unread: number }>("/notifications/unread-count", fetcher, { refreshInterval: 60_000 });
   const items = NAV.filter((n) => n.href !== "/admin" || isAdmin);
   // Longest matching prefix wins, so /jobs/remote does not also highlight /jobs
   const active = [...NAV].filter((n) => path === n.href || path.startsWith(n.href + "/"))
@@ -22,6 +25,10 @@ function NavLinks({ onNavigate, isAdmin }: { onNavigate?: () => void; isAdmin: b
             active === href ? "bg-primary-soft text-primary font-medium" : "text-muted hover:bg-surface-2 hover:text-foreground")}>
           <Icon className="size-4 shrink-0" />
           {label}
+          {href === "/notifications" && !!unread?.unread && (
+            <span className="ml-auto rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 text-primary-foreground"
+              aria-label={`${unread.unread} unread`}>{unread.unread > 99 ? "99+" : unread.unread}</span>
+          )}
         </Link>
       ))}
     </nav>

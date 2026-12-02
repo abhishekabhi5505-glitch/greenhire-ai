@@ -11,9 +11,13 @@ Target setup: **Vercel** (frontend), **Render or Railway** (API + Celery worker 
 2. Environment: copy every variable from `.env.example` that you use. Set `ENVIRONMENT=production` (the API refuses to start with the default `JWT_SECRET`), a long random `JWT_SECRET`, `ADMIN_EMAILS=["you@example.com"]`, `SECRETS_ENCRYPTION_KEY`, `DATABASE_URL`, `REDIS_URL`, and `CORS_ORIGINS=["https://your-frontend.vercel.app"]` (only needed for direct API clients, since the app proxies through Next.js).
 3. The container runs `alembic upgrade head` before starting uvicorn.
 4. Health check path: `/api/v1/health`.
-5. Phase 10 adds two background workers from the same image:
-   `celery -A app.workers.celery_app worker -l info` and `celery -A app.workers.celery_app beat -l info`.
-6. Attach a persistent disk at `/app/storage/uploads` for CV files (or switch to S3-compatible storage).
+5. Add two Background Workers from the same image and environment:
+   * worker: `celery -A app.workers.celery_app worker -l info --concurrency=2`
+   * beat (exactly one instance): `celery -A app.workers.celery_app beat -l info --schedule /tmp/celerybeat-schedule`
+
+   Beat enqueues two tasks: `greenhire.tick` every 5 minutes (runs users' schedules that are due) and `greenhire.alerts` every hour (follow-ups, deadlines, saved searches). Without the worker and beat, schedules never run; "Run now" still works because the API runs it itself.
+6. Email alerts (optional): set `SMTP_FROM` plus either `RESEND_API_KEY`, or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`. Set `FRONTEND_URL` so links in emails point at your site.
+7. Attach a persistent disk at `/app/storage/uploads` for CV files (or switch to S3-compatible storage).
 
 ## 3. Frontend (Vercel)
 1. Import the repo, root directory `frontend`, framework Next.js.
