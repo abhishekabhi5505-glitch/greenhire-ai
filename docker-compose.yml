@@ -18,7 +18,22 @@ services:
     ports: ["8000:8000"]
     volumes: [uploads:/app/storage/uploads]
     depends_on: { db: { condition: service_healthy }, redis: { condition: service_started } }
-  # worker and beat services are added in Phase 10 (scheduled discovery)
+  worker:
+    build: ./backend
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=2
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://greenhire:greenhire@db:5432/greenhire
+      REDIS_URL: redis://redis:6379/0
+    volumes: [uploads:/app/storage/uploads]
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_started } }
+  beat:
+    build: ./backend
+    command: celery -A app.workers.celery_app beat --loglevel=info --schedule /tmp/celerybeat-schedule
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on: [redis]
   frontend:
     build: { context: ./frontend, args: { BACKEND_URL: "http://backend:8000" } }
     environment: { BACKEND_URL: "http://backend:8000" }

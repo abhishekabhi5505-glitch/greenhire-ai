@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     # Database / cache
     database_url: str = "postgresql+psycopg://greenhire:greenhire@localhost:5432/greenhire"
     redis_url: str = "redis://localhost:6379/0"
+    # Public address of the web app, used for links in emails
+    frontend_url: str = "http://localhost:3000"
 
     # Auth (built-in JWT auth; Supabase is optional and replaces it when configured)
     jwt_secret: SecretStr = SecretStr("dev-only-insecure-secret-change-me-in-env")

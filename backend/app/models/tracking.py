@@ -115,6 +115,8 @@ class Notification(Base):
     delivery_status: Mapped[str] = mapped_column(String(20), default="delivered")  # queued|delivered|failed
     delivery_error: Mapped[str | None] = mapped_column(Text)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Stops the same reminder being sent twice, e.g. "follow_up:<application id>:<date>"
+    dedupe_key: Mapped[str | None] = mapped_column(String(200), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 

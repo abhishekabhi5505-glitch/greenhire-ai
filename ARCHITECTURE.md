@@ -34,7 +34,8 @@
 | `app/services/boolean_query.py` | Parses Boolean search into a Postgres `tsquery` |
 | `app/agents/` | The eight agents (Phase 5) |
 | `app/services/` | Business logic used by routes, agents and workers |
-| `app/workers/` | Celery app and tasks (Phase 10) |
+| `app/workers/celery_app.py` | Celery worker and beat: `greenhire.tick` every 5 minutes runs due schedules (with a Redis lock per schedule), `greenhire.alerts` hourly |
+| `app/services/schedules.py`, `services/notify.py` | Scheduled pipeline (discover, dedupe, verify, match, notify), alerts, in-app and email notifications with stored delivery status |
 
 ## Agents
 

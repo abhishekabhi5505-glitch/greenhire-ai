@@ -167,3 +167,20 @@ export interface Roadmap {
   plan: { period: string; items: { skill: string; jobs: number; share: number; steps: string[];
     examples: { id: string; title: string; company: string; url: string }[] }[] }[];
 }
+
+export interface NotificationItem { id: string; type: string; title: string; body: string | null; link: string | null; read: boolean; created_at: string }
+export interface NotificationsPage {
+  items: NotificationItem[]; total: number; unread: number;
+  email: { configured: boolean; last: { status: string; error: string | null; at: string } | null };
+}
+export type Frequency = "every_3h" | "every_6h" | "every_12h" | "daily" | "weekly";
+export interface Schedule {
+  id: string; name: string; frequency: Frequency; run_hour_local: number | null; run_weekday: number | null;
+  categories: string[]; queries: string[]; source_keys: string[]; steps: Record<string, boolean>; enabled: boolean;
+  next_run_at: string | null; last_run_at: string | null; last_status: string | null;
+  last_run: { status: string; summary: Record<string, number | string>; warnings: string[]; error: string | null; finished_at: string | null } | null;
+}
+export interface SavedSearchItem {
+  id: string; name: string; query: string | null; filters: Record<string, unknown>; alerts_enabled: boolean;
+  last_alerted_at: string | null; created_at: string;
+}

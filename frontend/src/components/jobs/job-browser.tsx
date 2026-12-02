@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
 import useSWR from "swr";
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { fetcher } from "@/lib/api";
+import { useEffect, useMemo, useState } from "react";
+import { BellPlus, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { fetcher, send } from "@/lib/api";
 import { ARRANGEMENT_LABEL, CATEGORY_LABEL, INDIA_LABEL, STATUS_LABEL } from "@/lib/labels";
-import type { JobFacets, JobItem, JobsPage } from "@/lib/types";
+import type { JobFacets, JobItem, JobsPage, SavedSearchItem } from "@/lib/types";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -59,6 +59,42 @@ export function JobBrowser({ preset = {} }: { preset?: JobPreset }) {
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
   const { data: facets } = useSWR<JobFacets>("/jobs/facets", fetcher);
+  const [saving, setSaving] = useState(false);
+  const [saveName, setSaveName] = useState("");
+  const [saveAlert, setSaveAlert] = useState(true);
+  const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Links from alerts: ?saved=<id> opens a saved search, ?sort=match sorts by match
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("sort") === "match") setSort("match");
+    const id = params.get("saved");
+    if (!id) return;
+    fetcher<SavedSearchItem>(`/saved-searches/${id}`).then((s) => {
+      const f = s.filters as Record<string, unknown>;
+      const first = (k: string) => (Array.isArray(f[k]) ? String((f[k] as unknown[])[0] ?? "") : "");
+      setQ(s.query ?? ""); setApplied(s.query ?? ""); setCategory(first("category")); setArrangement(first("arrangement"));
+      setSource(first("source")); setIndia(!!f.india_eligible); setSalary(!!f.salary_disclosed);
+      setDays(f.posted_within_days ? String(f.posted_within_days) : ""); setPage(1);
+    }).catch(() => setSaveMsg({ ok: false, text: "That saved search no longer exists." }));
+  }, []);
+
+  async function saveSearch(e: React.FormEvent) {
+    e.preventDefault(); setSaveMsg(null);
+    const cats = category ? [category] : preset.categories ?? [];
+    const filters: Record<string, unknown> = {};
+    if (cats.length) filters.category = cats;
+    if (arrangement) filters.arrangement = [arrangement];
+    if (source) filters.source = [source];
+    if (india) filters.india_eligible = true;
+    if (salary) filters.salary_disclosed = true;
+    if (days) filters.posted_within_days = Number(days);
+    try {
+      await send("/saved-searches", "POST", { name: saveName.trim() || applied || "My search", query: applied || null, filters, alerts_enabled: saveAlert });
+      setSaving(false); setSaveName("");
+      setSaveMsg({ ok: true, text: saveAlert ? "Saved. You'll be told about new jobs that match." : "Saved." });
+    } catch (err) { setSaveMsg({ ok: false, text: (err as Error).message }); }
+  }
 
   const key = useMemo(() => {
     const p = new URLSearchParams();
@@ -119,6 +155,18 @@ export function JobBrowser({ preset = {} }: { preset?: JobPreset }) {
         <p className="text-sm text-muted" aria-live="polite">{data.total} job{data.total === 1 ? "" : "s"}{isLoading ? " · updating…" : ""}
           {data.match_profile ? ` · match scores for “${data.match_profile.label}”` : ""}</p>
       )}
+      <div className="flex flex-wrap items-center gap-2">
+        {!saving && <Button type="button" size="sm" variant="secondary" onClick={() => setSaving(true)}><BellPlus className="size-4" aria-hidden />Save search</Button>}
+        {saving && (
+          <form onSubmit={saveSearch} className="flex flex-wrap items-center gap-2">
+            <Input aria-label="Name for this search" className="h-9 w-56 max-w-full" placeholder={applied || "My search"} value={saveName} onChange={(e) => setSaveName(e.target.value)} />
+            <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={saveAlert} onChange={(e) => setSaveAlert(e.target.checked)} />Alert me about new jobs</label>
+            <Button size="sm">Save</Button><Button type="button" size="sm" variant="ghost" onClick={() => setSaving(false)}>Cancel</Button>
+          </form>
+        )}
+        {saveMsg && <p className={saveMsg.ok ? "text-sm text-primary" : "text-sm text-danger"} role={saveMsg.ok ? "status" : "alert"}>{saveMsg.text}
+          {saveMsg.ok && <> <Link className="underline" href="/notifications?tab=searches">Manage</Link></>}</p>}
+      </div>
       {!error && data && !data.match_profile && (
         <p className="text-xs text-muted"><Link className="underline" href="/toolkit">Add a profile</Link> to see a match score on every job.</p>
       )}

@@ -182,9 +182,30 @@ Remote agent rules: `india_eligible` is `true` only when the posting says worldw
 - Claude polish (cover letter, recruiter email, LinkedIn note) runs only with `use_ai`, an API key and the user's AI-processing consent. Only the profile facts and the posting are sent. A Claude draft with a figure that is not in the profile or posting is discarded and the rules draft is kept; skills it mentions that the profile does not show are flagged.
 - GreenHire never sends a draft. The user copies or downloads it.
 
+## Phase 10: scheduling and notifications
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/notifications?unread=&page=&page_size=` | user | In-app notifications, newest first, with `unread` and `email: {configured, last}` (status of the last email attempt, never a secret) |
+| GET | `/notifications/unread-count` | user | For the badge in the sidebar |
+| POST | `/notifications/{id}/read`, `/notifications/read-all` | user | Mark read |
+| DELETE | `/notifications/{id}` | user | |
+| GET | `/schedules` | user | Your scheduled runs with next run, last status and the last run's summary, plus your time zone |
+| POST | `/schedules` | user | `{name, frequency: every_3h\|every_6h\|every_12h\|daily\|weekly, run_hour_local?, run_weekday?, categories?, queries?, source_keys?, steps?, enabled?}`. Up to 5 per user |
+| PATCH / DELETE | `/schedules/{id}` | user | Changing timing or turning it on recomputes `next_run_at` |
+| POST | `/schedules/{id}/run` | user | Runs it now in the background. 6 an hour |
+| GET / POST | `/saved-searches` | user | `{name, query, filters, alerts_enabled}`. `query` uses the Boolean syntax; `filters` keeps `category, arrangement, india_eligible, source, posted_within_days, salary_disclosed`. Up to 20 |
+| GET / PATCH / DELETE | `/saved-searches/{id}` | user | Turning alerts on counts only jobs found from then on |
+| POST | `/alerts/run` | admin | Runs the hourly alerts now. Audited |
+
+**What a scheduled run does.** Discover (every enabled source, or the ones named) → link duplicates → verify up to 50 jobs that are due → score new jobs against your active profile → one notification listing the jobs at or above your alert threshold. Sources keep their own minimum interval and daily quota, so a schedule never forces a source; one that ran recently is skipped and shown as skipped. `categories` and `queries` only narrow what you are told about. Every run is an `agent_runs` row linked to the schedule; a failed run is recorded, you are notified, and it tries again at the next time.
+
+**Alerts (hourly).** Follow-up due on a card that is not closed; a tracked job you have not applied to closes within 3 days (deadline from the posting); a saved search with alerts has jobs found since the last alert. Each alert is sent once (`dedupe_key`).
+
+**Email.** Sent only to the account's own address, only when the user leaves email alerts on, and only when Resend or SMTP is configured. Every attempt is stored with its delivery status and error.
+
 ## Planned (by phase)
 
 | Phase | Endpoints |
 |---|---|
-| 10 | `GET/POST/PATCH /schedules`, `GET /notifications`, `POST /notifications/{id}/read` |
 | 11 | `/admin/*` |
