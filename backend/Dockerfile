@@ -5,8 +5,9 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY . .
-RUN useradd -m app && mkdir -p storage/uploads && chown -R app storage
-USER app
+RUN useradd -m app && mkdir -p storage/uploads && chown -R app storage && chmod +x start.sh
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# start.sh drops to the "app" user before running anything (see the comment in that file)
+ENTRYPOINT ["/app/start.sh"]
+CMD ["web"]

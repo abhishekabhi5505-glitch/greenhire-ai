@@ -1,9 +1,10 @@
 """Application settings. Every secret comes from the environment; nothing is hardcoded."""
+import json
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -15,7 +16,7 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     # The interactive API docs are on in development and off in production unless this is true
     api_docs_in_production: bool = False
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["http://localhost:3000"])
 
     # Database / cache
     database_url: str = "postgresql+psycopg://greenhire:greenhire@localhost:5432/greenhire"
@@ -28,8 +29,8 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 60 * 24
     auth_cookie_name: str = "gh_session"
-    # Emails that are given the admin role when they register (comma separated in env as JSON list)
-    admin_emails: list[str] = Field(default_factory=list)
+    # Emails that are given the admin role when they register: a JSON list or plain comma separated emails
+    admin_emails: Annotated[list[str], NoDecode] = Field(default_factory=list)
     auth_rate_limit_per_minute: int = 10
     supabase_url: str | None = None
     supabase_anon_key: SecretStr | None = None
@@ -68,6 +69,27 @@ class Settings(BaseSettings):
     http_user_agent: str = "GreenHireBot/0.1 (+https://github.com/greenhire; respectful job discovery)"
     http_timeout_seconds: float = 20.0
     default_source_rate_limit_per_minute: int = 30
+
+    @field_validator("cors_origins", "admin_emails", mode="before")
+    @classmethod
+    def _split_list(cls, v):
+        # Accept '["a", "b"]' as well as 'a, b' so a hosting dashboard can take a plain list
+        if isinstance(v, str):
+            v = v.strip()
+            if v.startswith("["):
+                return json.loads(v)
+            return [x.strip() for x in v.split(",") if x.strip()]
+        return v
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _sqlalchemy_url(cls, v):
+        # Hosts such as Render and Railway hand out postgres:// URLs; SQLAlchemy needs the psycopg driver named
+        if isinstance(v, str):
+            for prefix in ("postgres://", "postgresql://"):
+                if v.startswith(prefix):
+                    return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     def model_post_init(self, context, /) -> None:
         if self.environment == "production" and self.jwt_secret.get_secret_value() in ("", "dev-only-insecure-secret-change-me-in-env",
