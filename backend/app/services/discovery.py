@@ -60,6 +60,9 @@ def run_source(db: Session, key: str, trigger: str = "manual", user_id=None, for
         raise SourceUnavailable(f"{spec.name}: {row.status_reason}")
     if not row.enabled:
         raise SourceUnavailable(f"{spec.name} is turned off")
+    from app.services.integrations import blocked_for_source
+    if reason := blocked_for_source(db, key):
+        raise SourceUnavailable(reason)
     now = datetime.now(UTC)
     if not force and row.last_run_at and now - row.last_run_at < min_interval(spec):
         nxt = row.last_run_at + min_interval(spec)

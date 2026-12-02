@@ -61,7 +61,7 @@ def same_title(a: str, b: str) -> bool:
 
 def find_fuzzy_original(db: Session, job: Job) -> Job | None:
     """Same company, near-identical title, from a different source, with no conflicting country."""
-    if not job.normalized_company or job.normalized_company == "not stated":
+    if not job.normalized_company or job.normalized_company == "not stated" or job.dedupe_exempt:
         return None
     candidates = db.scalars(select(Job).where(
         Job.normalized_company == job.normalized_company, Job.source_id != job.source_id,

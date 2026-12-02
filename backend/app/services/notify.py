@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models import Notification, User, UserPreference
 from app.models.enums import NotificationChannel
+from app.services import integrations
 
 log = logging.getLogger(__name__)
 RESEND_URL = "https://api.resend.com/emails"
@@ -85,7 +86,7 @@ def notify(db: Session, user: User, type_: str, title: str, body: str | None = N
     if p.notify_in_app:
         out.append(Notification(user_id=user.id, type=type_, title=title[:300], body=body, link=link,
                                 channel=NotificationChannel.in_app, delivery_status="delivered", dedupe_key=dedupe_key))
-    if email and p.notify_email and email_provider():
+    if email and p.notify_email and email_provider() and not integrations.blocked(db, "email"):
         base = get_settings().frontend_url.rstrip("/")
         text = "\n\n".join(x for x in [body, f"Open in GreenHire: {base}{link}" if link and base else None,
                                        "You get this email because email alerts are on in your GreenHire settings."] if x)

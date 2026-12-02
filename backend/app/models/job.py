@@ -136,6 +136,8 @@ class Job(TimestampMixin, Base):
     duplicate_of_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"),
                                                               index=True)
     is_fixture: Mapped[bool] = mapped_column(Boolean, default=False)  # test fixtures, never in production
+    # An admin said this is not a duplicate, so automatic dedupe leaves it alone
+    dedupe_exempt: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     raw: Mapped[dict] = mapped_column(JSONB, default=dict)
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM))
 

@@ -10,6 +10,7 @@ import anthropic
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
+from app.services import ai_settings
 
 log = logging.getLogger(__name__)
 
@@ -74,8 +75,11 @@ class AIUnavailable(Exception):
 
 
 def ai_available() -> bool:
+    """A key is set and no admin switch or token limit stops Claude being used."""
     key = get_settings().anthropic_api_key
-    return bool(key and key.get_secret_value())
+    if not (key and key.get_secret_value()):
+        return False
+    return ai_settings.blocked() is None
 
 
 def _norm(s: str) -> str:
@@ -86,11 +90,11 @@ def parse_with_claude(text: str, client: anthropic.Anthropic | None = None) -> t
     s = get_settings()
     if client is None:
         if not ai_available():
-            raise AIUnavailable("ANTHROPIC_API_KEY is not set")
+            raise AIUnavailable(ai_settings.blocked() or "ANTHROPIC_API_KEY is not set")
         client = anthropic.Anthropic(api_key=s.anthropic_api_key.get_secret_value(), timeout=120.0, max_retries=2)
     try:
         response = client.messages.parse(
-            model=s.anthropic_model,
+            model=ai_settings.model(),
             max_tokens=16000,
             system=SYSTEM,
             messages=[{"role": "user", "content": f"<cv>\n{text}\n</cv>\n\nExtract the CV into the schema."}],

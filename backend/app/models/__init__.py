@@ -9,6 +9,7 @@ from app.models.tracking import (  # noqa: F401
                                  Application,
                                  ApplicationDocument,
                                  ApplicationEvent,
+                                 ErrorLog,
                                  Notification,
                                  SavedJob,
                                  SavedSearch,

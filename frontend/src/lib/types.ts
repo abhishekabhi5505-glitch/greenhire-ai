@@ -184,3 +184,40 @@ export interface SavedSearchItem {
   id: string; name: string; query: string | null; filters: Record<string, unknown>; alerts_enabled: boolean;
   last_alerted_at: string | null; created_at: string;
 }
+
+// ---- Admin (Phase 11)
+export interface AdminOverview {
+  users: { total: number; active_7d: number; disabled: number; admins: number };
+  jobs: { listed: number; by_status: Record<string, number>; duplicates: number; new_24h: number };
+  sources: { enabled: number; total: number; failing: string[] };
+  runs_24h: Record<string, number>;
+  errors_7d: number; email_failures_7d: number; profiles: number; applications: number;
+}
+export interface AdminHealth {
+  database: { ok: boolean; size_bytes?: number; postgres?: string; pgvector?: string; connections?: number; migration?: string | null; error?: string };
+  tables: { name: string; rows: number; size_bytes: number }[];
+  redis: { ok: boolean; used_memory?: string; error?: string };
+  background: { last_runs: Record<string, string | null>; note: string };
+}
+export interface AdminUser {
+  id: string; email: string; full_name: string | null; role: "user" | "admin"; is_active: boolean; auth_provider: string;
+  created_at: string; last_login_at: string | null; ai_consent: boolean; profiles: number; applications: number; is_you: boolean;
+}
+export interface Paged<T> { total: number; page: number; items: T[] }
+export interface Quota { unit: string; period: "day" | "month"; used: number; limit: number | null; remaining: number | null; exceeded: boolean }
+export interface Integration {
+  key: string; name: string; category: string; env_vars: string[]; used_for: string; optional: boolean;
+  configured: boolean; enabled: boolean; status: string; last_checked_at: string | null; last_error: string | null;
+  live_check: boolean; quota: Quota | null; provider_reported: Record<string, string | number | null> | null;
+  sources: { key: string; name: string; enabled: boolean; status: string; last_success_at: string | null; last_error: string | null }[];
+  model?: string; models?: string[];
+}
+export interface AdminRun {
+  id: string; agent: string; trigger: string; status: string; user: string | null; started_at: string; finished_at: string | null;
+  items_processed: number; tokens_used: number; error: string | null; warnings: string[]; source: string | null;
+  input?: Record<string, unknown>; output_summary?: Record<string, unknown>;
+}
+export interface AdminRuns extends Paged<AdminRun> { by_agent: Record<string, Record<string, number>>; agents: string[] }
+export interface DupJob { id: string; title: string; company: string; location: string | null; source: string | null; source_url: string; discovered_at: string }
+export interface ErrorItem { kind: "server" | "agent" | "source" | "email"; at: string; title: string; detail: string | null; traceback?: string | null; id: string }
+export interface AuditItem { id: string; at: string; action: string; user: string | null; entity_type: string | null; entity_id: string | null; ip_address: string | null; details: Record<string, unknown> }
