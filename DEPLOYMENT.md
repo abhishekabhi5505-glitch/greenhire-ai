@@ -1,5 +1,9 @@
 # Deployment guide
 
+**Easiest path: Render, from the Blueprint in `render.yaml`.** It creates the database, Redis, API (with the worker
+and scheduler inside it) and website in one go. Follow [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md). The rest of
+this page covers other setups.
+
 Target setup: **Vercel** (frontend), **Render or Railway** (API + Celery worker + beat), **Supabase or any managed PostgreSQL with pgvector**, **managed Redis** (Upstash, Render Redis, Railway Redis).
 
 ## 1. Database

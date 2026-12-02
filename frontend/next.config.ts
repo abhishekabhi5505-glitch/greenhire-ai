@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 // The browser talks to the API through this same origin, so the session cookie stays first-party.
-const BACKEND = process.env.BACKEND_URL ?? "http://localhost:8000";
+// A bare "host:port" (what Render's private network gives) is treated as http.
+const RAW_BACKEND = process.env.BACKEND_URL ?? "http://localhost:8000";
+const BACKEND = /^https?:\/\//.test(RAW_BACKEND) ? RAW_BACKEND : `http://${RAW_BACKEND}`;
 
 const nextConfig: NextConfig = {
   async rewrites() {

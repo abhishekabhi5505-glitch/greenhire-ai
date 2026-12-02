@@ -35,7 +35,12 @@ def test_secret_files_are_ignored_by_git_and_docker():
 
 
 def test_containers_do_not_run_as_root():
-    assert "USER app" in (ROOT / "backend" / "Dockerfile").read_text()
+    docker = (ROOT / "backend" / "Dockerfile").read_text()
+    start = (ROOT / "backend" / "start.sh").read_text()
+    # The backend starts through start.sh, which drops to the "app" user before running anything
+    assert 'ENTRYPOINT ["/app/start.sh"]' in docker
+    assert "exec setpriv --reuid=app --regid=app" in start
+    assert start.index("setpriv") < start.index("alembic") < start.index("uvicorn")
     assert "USER node" in (ROOT / "frontend" / "Dockerfile").read_text()
 
 
