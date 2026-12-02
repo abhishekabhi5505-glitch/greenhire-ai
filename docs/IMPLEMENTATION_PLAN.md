@@ -16,7 +16,7 @@ Each phase ends with the app running, tests passing, docs updated, and a list of
 | 9. Tracker and toolkit | Kanban with drag and drop, history, notes, follow-ups, documents; CV analyser, ATS checker, tailored CV, cover letter, recruiter email, LinkedIn note, interview prep, skill gaps, roadmap; PDF/DOCX export | Generated documents only use facts from the profile |
 | 10. Notifications and scheduling | Celery worker + beat, user schedules (3h/6h/12h/daily/weekly), quota and rate-limit aware runs, in-app notification centre, SMTP/Resend email, saved-search alerts | A scheduled run discovers, verifies, matches and notifies end to end |
 | 11. Admin and monitoring | Users, sources (enable/disable), API connections and quotas, agent runs and failures, reprocess jobs, duplicates, DB health, AI model config, error log | Admin actions are permission checked and audited |
-| 12. Test, debug, optimise | Full E2E workflow test (Playwright), security tests, performance pass, deployment guide verified | All 15 acceptance criteria checked off |
+| 12. Test, debug, optimise | Full E2E workflow test (Playwright), security tests, performance pass, deployment guide verified | All 15 acceptance criteria checked off: see ACCEPTANCE.md |
 
 ## Key decisions
 

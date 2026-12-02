@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_admin
+from app.api.deps import current_user, require_admin
 from app.db.session import get_db
 from app.models import JobSource, User
 from app.models.enums import SourceStatus
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/sources", tags=["sources"])
 
 
 @router.get("")
-def list_sources(db: Session = Depends(get_db)) -> list[dict]:
+def list_sources(user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
     sync_sources(db)
     rows = db.scalars(select(JobSource).order_by(JobSource.region, JobSource.name)).all()
     return [

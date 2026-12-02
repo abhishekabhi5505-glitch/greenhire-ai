@@ -13,7 +13,8 @@
     "test:e2e:companies": "node e2e/companies.e2e.js",
     "test:e2e:tracker": "node e2e/tracker.e2e.js",
     "test:e2e:notifications": "node e2e/notifications.e2e.js",
-    "test:e2e:admin": "node e2e/admin.e2e.js"
+    "test:e2e:admin": "node e2e/admin.e2e.js",
+    "test:e2e:full": "node e2e/full-workflow.e2e.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
