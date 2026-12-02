@@ -3,7 +3,19 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import agents, auth, companies, health, jobs, me, profiles, sources, stats
+from app.api.routes import (
+    agents,
+    applications,
+    auth,
+    companies,
+    health,
+    jobs,
+    me,
+    profiles,
+    sources,
+    stats,
+    toolkit,
+)
 from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.services.source_registry import sync_sources
@@ -39,5 +51,5 @@ async def security_headers(request: Request, call_next):
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 app.include_router(health.router, prefix=settings.api_prefix)
-for r in (agents.router, auth.router, companies.router, jobs.router, me.router, profiles.router, sources.router, stats.router):
+for r in (agents.router, applications.router, auth.router, companies.router, jobs.router, me.router, profiles.router, sources.router, stats.router, toolkit.router):
     app.include_router(r, prefix=settings.api_prefix)

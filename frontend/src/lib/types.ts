@@ -124,3 +124,46 @@ export interface CompanyDetail extends CompanyItem {
   description: string | null; facts: { field: string; value: string; source: string | null; verified: boolean }[];
   research_errors: string[]; jobs: JobItem[]; recruiters: RecruiterItem[];
 }
+
+export type Stage = "interested" | "saved" | "applied" | "recruiter_contacted" | "assessment" | "interview_scheduled"
+  | "interview_completed" | "offer_received" | "rejected" | "withdrawn";
+export interface AppCard {
+  id: string; job_id: string | null; job_title: string; company_name: string; job_url: string | null; stage: Stage;
+  stage_label: string; position: number; applied_at: string | null; follow_up_at: string | null; follow_up_due: boolean;
+  job_status: string | null; deadline: string | null; updated_at: string;
+}
+export interface Board {
+  columns: { stage: Stage; label: string; closed: boolean; cards: AppCard[] }[]; total: number; follow_ups_due: number;
+}
+export interface AppEvent { id: string; type: string; from_stage: string | null; to_stage: string | null; note: string | null; created_at: string }
+export interface DocSummary {
+  id: string; kind: DraftKind; kind_label?: string; title: string; generated_by: string | null; created_at: string;
+  updated_at: string; edited?: boolean; application_id?: string | null; job_id?: string | null; meta?: DocMeta;
+}
+export interface AppDetail extends AppCard {
+  notes: string | null; recruiter_name: string | null; recruiter_email: string | null; recruiter_linkedin: string | null;
+  interview_feedback: string | null; outcome: string | null; profile_id: string | null; created_at: string;
+  company_id: string | null; events: AppEvent[]; documents: DocSummary[];
+  published_contacts: { id: string; name: string; designation: string | null; work_email: string | null;
+    linkedin_url: string | null; source_url: string; verification: string }[];
+  stages: { value: Stage; label: string }[];
+}
+export type DraftKind = "tailored_cv" | "cover_letter" | "recruiter_email" | "linkedin_note" | "interview_prep";
+export interface DocMeta {
+  warnings?: string[]; placeholders?: string[]; missing_skills?: string[]; matched_skills?: string[]; notes?: string[];
+  never_sent?: string; edited?: boolean; characters?: number; limit?: number;
+}
+export interface DocFull extends DocSummary { content: string; meta: DocMeta; profile_id: string | null }
+export interface Check { status: "ok" | "warn" | "info"; item: string; detail: string }
+export interface CVAnalysis { profile_id: string; cv_id: string | null; checks: Check[]; passed: number; total: number; note: string }
+export interface ATSCheck {
+  job: { id: string; title: string; company: string }; cv_id: string | null;
+  keywords: { keyword: string; in_profile: boolean; in_cv: boolean | null }[]; found: number; total: number;
+  coverage: number | null; title_match: boolean; tips: string[]; note: string;
+}
+export interface Roadmap {
+  jobs_considered: number; note: string; role_search_suggestions: string[];
+  strengths: { skill: string; jobs: number }[];
+  plan: { period: string; items: { skill: string; jobs: number; share: number; steps: string[];
+    examples: { id: string; title: string; company: string; url: string }[] }[] }[];
+}

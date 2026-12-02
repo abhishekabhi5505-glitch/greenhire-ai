@@ -3,7 +3,7 @@
 A job discovery and career intelligence platform for sustainability, ESG, carbon markets, CDR and climate roles worldwide.
 It finds jobs from permitted sources, verifies them, labels remote eligibility honestly (including "open to India"), and scores each job against your CV with a breakdown you can inspect.
 
-**Status: Phases 1 to 8 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
+**Status: Phases 1 to 9 complete.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for what each phase delivers.
 
 | Works now | Not built yet |
 |---|---|
@@ -14,6 +14,8 @@ It finds jobs from permitted sources, verifies them, labels remote eligibility h
 | Match score from 0 to 100 on every job, with a breakdown in six parts and your weights; sort by best match | Embeddings and AI-written explanations (need an embeddings provider and `ANTHROPIC_API_KEY`) |
 | Company database: your 22-organisation watch list plus every employer found in job listings; research that checks websites and finds careers pages and job boards, citing each page; Potential Employers ranked for your profile, including organisations with no open roles | Facts on sites that block bots stay unchecked |
 | Recruiter contacts published by employers (from job postings), each with its source link; never guessed | Few postings name a contact, so this list grows slowly |
+| Application tracker: a Kanban board with drag and drop (and a stage menu for keyboard and phone), history, notes, follow-up dates, recruiter details and the contacts the employer published | Follow-up reminders by email come with notifications (Phase 10) |
+| Toolkit: CV analyser, ATS keyword check, tailored CV, cover letter, recruiter email, LinkedIn note, interview prep and a 90-day roadmap; edit, copy and download as DOCX, PDF or text. Drafts use only facts from your profile and are never sent | Claude polish of letters and notes needs `ANTHROPIC_API_KEY` and your consent |
 | Admin: run discovery for all or one source, enable or disable sources, see last run, errors and each source's terms | |
 | Agents with a run log: Specialist (sector tags with evidence), Remote (where a job can be done from, incl. "open to India"), Career Intelligence (skill gaps from stored jobs), Application Assistant (fit checklist) | |
 | AI Career Assistant: answers only from GreenHire data with real links; plain search mode without a key | Claude answers need `ANTHROPIC_API_KEY`; profile use needs consent |
@@ -23,8 +25,8 @@ It finds jobs from permitted sources, verifies them, labels remote eligibility h
 | Overview dashboard: 13 live counters and 7 charts, each with a table view, all counted from the database | |
 | Sign up, log in, log out, delete account; httpOnly session cookie, CSRF guard, rate limiting, audit log | |
 | Settings: name, AI-processing consent, matching weights (must total 100), account deletion | |
-| Full 26-table data model with migrations | Application tracker and toolkit (Phase 9) |
-| Source registry: 51 sources with honest status and reasons | Companies, recruiters, tracker, toolkit, notifications, admin actions |
+| Full 26-table data model with migrations | |
+| Source registry: 51 sources with honest status and reasons | Notifications and scheduled runs (Phase 10), wider admin (Phase 11) |
 | Frontend shell: landing page, all 12 sections, light and dark mode, mobile menu | Pages for unbuilt features say so plainly and show no fake data |
 
 ## Stack
@@ -73,6 +75,7 @@ cd frontend && npm run lint && npm run build
 cd frontend && npm run test:e2e   # auth, settings, CV upload and profile editor
 cd frontend && npm run test:e2e:assistant   # needs jobs in the DB (or ENVIRONMENT=test with fixture jobs)
 cd frontend && npm run test:e2e:companies   # Potential Employers, company pages, recruiters (needs jobs)
+cd frontend && npm run test:e2e:tracker     # board drag and drop, history, drafts, export, CV and ATS check (needs jobs)
 cd frontend && npm run test:e2e:jobs        # needs jobs in the DB; set E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD to check admin controls
 ```
 

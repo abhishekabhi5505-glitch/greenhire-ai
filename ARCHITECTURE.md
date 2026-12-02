@@ -30,6 +30,7 @@
 | `app/services/ingest.py` | Normalises URLs and titles, hashes content, skips non-climate jobs from general boards, upserts with change history and links exact duplicates |
 | `app/services/discovery.py` | Runs sources (all or chosen), respects minimum intervals, records source health and an `agent_runs` row per source |
 | `app/services/companies.py`, `agents/company_research.py` | Company database, Potential Employers ranking, and research that stores each fact with its source page |
+| `app/services/applications.py`, `agents/toolkit.py`, `services/export.py` | Application tracker with history, the CV analyser, ATS check, drafts and roadmap, and DOCX/PDF export |
 | `app/services/boolean_query.py` | Parses Boolean search into a Postgres `tsquery` |
 | `app/agents/` | The eight agents (Phase 5) |
 | `app/services/` | Business logic used by routes, agents and workers |
@@ -46,7 +47,7 @@
 | 5. CV & Candidate Matching (`services/matching.py`, built) | Profile, job, weights | `job_matches` row with six component scores, coverage, matching/missing skills | Not yet (explanations later, with consent) |
 | 6. Recruiter Discovery (`agents/recruiters.py`, built) | Company and its stored postings | `recruiters` rows from public pages only, each with `source_url` | No (rules only for now) |
 | 7. Career Intelligence (`agents/career.py`, built) | Profile + open jobs in DB | Skill demand and gaps with example job links, suggested searches | No (the assistant can summarise it) |
-| 8. Application Assistant (`agents/application.py`, fit check built; drafts in Phase 9) | Profile + job | Fit checklist now; drafts (CV, cover letter, emails, interview prep) in Phase 9. Never sends anything | Drafts only |
+| 8. Application Assistant (`agents/application.py` fit check, `agents/toolkit.py` toolkit, built) | Profile + job | Fit checklist; CV analyser and ATS keyword check; drafts (tailored CV, cover letter, recruiter email, LinkedIn note, interview prep) built from profile facts only; 90-day roadmap. Never sends anything | Optional polish of letters, emails and notes, with consent; a draft with unsupported figures is discarded |
 
 Every agent run writes an `agent_runs` row (status, inputs, counts, tokens, errors) through `agents/runtime.py`. Failed runs are committed before the error propagates.
 

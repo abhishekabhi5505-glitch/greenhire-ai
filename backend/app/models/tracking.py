@@ -96,6 +96,9 @@ class ApplicationDocument(TimestampMixin, Base):
     content: Mapped[str | None] = mapped_column(Text)
     storage_path: Mapped[str | None] = mapped_column(String(500))
     generated_by: Mapped[str | None] = mapped_column(String(40))  # claude | template | upload
+    profile_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("candidate_profiles.id", ondelete="SET NULL"))
+    # Which profile facts and job details a draft used, warnings, and whether the user has edited it
+    meta: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
 class Notification(Base):
