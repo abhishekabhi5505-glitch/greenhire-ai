@@ -155,10 +155,36 @@ Remote agent rules: `india_eligible` is `true` only when the posting says worldw
 - Personal mailboxes are skipped. A LinkedIn profile is kept only when the same posting links it next to the contact.
 - GreenHire never contacts anyone.
 
+## Phase 9: application tracker and toolkit
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/applications` | user | The Kanban board: ten stage columns with cards in order, `total`, and `follow_ups_due` |
+| POST | `/applications` | user | `{job_id}` tracks a GreenHire job (returns the existing card with `200` if it is already tracked), or `{job_title, company_name, job_url?}` for a role found elsewhere. Optional `stage`, `profile_id`, `notes` |
+| GET | `/applications/by-job/{job_id}` | user | `{application}` or `null`, for the job page |
+| GET | `/applications/{id}` | user | Card with notes, recruiter fields, interview feedback, history (`events`), drafts (`documents`) and `published_contacts` the employer published for that organisation |
+| PATCH | `/applications/{id}` | user | Any of `job_title, company_name, job_url, notes, recruiter_name, recruiter_email, recruiter_linkedin, interview_feedback, outcome, follow_up_at, applied_at`. Follow-up changes are logged |
+| POST | `/applications/{id}/move` | user | `{stage, position?}`. Moves the card and renumbers the column; returns the board. Moving to Applied sets `applied_at` and a follow-up 7 days later if none is set. Moving to Offer, Rejected or Withdrawn clears a pending follow-up |
+| POST | `/applications/{id}/notes` | user | `{text}`. Adds a note to the history |
+| DELETE | `/applications/{id}` | user | Deletes the card, its history and its drafts. Audited |
+| GET | `/toolkit/cv-analysis?profile_id=&cv_id=` | user | Checks on the profile (summary, dates, action verbs, figures, evidence, studies in progress) and, when a parsed CV file is linked, on its text (headings, email, phone, length) |
+| GET | `/toolkit/ats-check?job_id=&profile_id=&cv_id=` | user | Each keyword GreenHire recognises in the posting, and whether the profile and CV file contain it. `coverage` is plain overlap, not a pass mark |
+| GET | `/toolkit/roadmap?profile_id=` | user | A 90-day plan from the skill gaps measured in stored jobs, with example postings. No course names are recommended |
+| POST | `/toolkit/drafts` | user | `{kind, job_id or application_id, profile_id?, use_ai?}`. `kind` is `tailored_cv`, `cover_letter`, `recruiter_email`, `linkedin_note` or `interview_prep`. Stores and returns the draft with `meta` (warnings, placeholders, matched and missing skills). 60 an hour |
+| GET | `/documents?application_id=&job_id=&kind=` | user | Your drafts, newest first |
+| GET / PATCH / DELETE | `/documents/{id}` | user | Read, edit (`{title, content}`; marks it edited) or delete a draft |
+| GET | `/documents/{id}/export?format=docx\|pdf\|txt` | user | Download |
+
+**Draft rules.**
+- Every sentence about the candidate comes from a profile field. No skill, number, employer, date or degree is added. An MBA in progress stays "in progress".
+- Skills the posting asks for that the profile lacks are listed in `meta.missing_skills` and left out of the text.
+- Anything missing (email, phone, dates, why this organisation) is a visible `[placeholder]`.
+- Claude polish (cover letter, recruiter email, LinkedIn note) runs only with `use_ai`, an API key and the user's AI-processing consent. Only the profile facts and the posting are sent. A Claude draft with a figure that is not in the profile or posting is discarded and the rules draft is kept; skills it mentions that the profile does not show are flagged.
+- GreenHire never sends a draft. The user copies or downloads it.
+
 ## Planned (by phase)
 
 | Phase | Endpoints |
 |---|---|
-| 9 | `GET/POST/PATCH /applications`, `POST /toolkit/{tool}` |
 | 10 | `GET/POST/PATCH /schedules`, `GET /notifications`, `POST /notifications/{id}/read` |
 | 11 | `/admin/*` |

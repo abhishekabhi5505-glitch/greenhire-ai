@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ArrowLeft, ExternalLink, RefreshCw } from "lucide-react";
 import { ApiError, fetcher, send } from "@/lib/api";
 import { ARRANGEMENT_LABEL, CATEGORY_LABEL, EMPLOYMENT_LABEL, INDIA_LABEL, STATUS_LABEL } from "@/lib/labels";
-import type { JobDetail, JobFit, JobMatch } from "@/lib/types";
+import type { AppCard, AppDetail, JobDetail, JobFit, JobMatch } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -158,6 +158,29 @@ function FitCard({ jobId }: { jobId: string }) {
   );
 }
 
+function TrackCard({ jobId }: { jobId: string }) {
+  const { data, mutate } = useSWR<{ application: AppCard | null }>(`/applications/by-job/${jobId}`, fetcher);
+  const [err, setErr] = useState<string | null>(null);
+  const app = data?.application;
+  return (
+    <Card>
+      <CardHeader><CardTitle>My application</CardTitle>{app && <Badge tone="info">{app.stage_label}</Badge>}</CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {data && !app && (
+          <Button size="sm" onClick={async () => {
+            setErr(null);
+            try { const a = await send<AppDetail>("/applications", "POST", { job_id: jobId }); mutate({ application: a }, { revalidate: false }); }
+            catch (e) { setErr((e as Error).message); }
+          }}>Track this job</Button>
+        )}
+        {app && <p><Link className="text-primary underline" href={`/applications/${app.id}`}>Open on your board</Link>, add notes, or draft a cover letter.</p>}
+        {!app && <p className="text-muted"><Link className="text-primary underline" href={`/toolkit/drafts?job=${jobId}`}>Draft a CV or cover letter</Link> without tracking it.</p>}
+        {err && <p className="text-danger" role="alert">{err}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function JobDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: job, error, mutate } = useSWR<JobDetail>(`/jobs/${id}`, fetcher, { shouldRetryOnError: false });
@@ -221,6 +244,7 @@ export default function JobDetailPage() {
         </div>
 
         <div className="space-y-6">
+          <TrackCard jobId={job.id} />
           <MatchCard jobId={job.id} />
           <VerifyCard job={job} onChecked={() => mutate()} />
           <FitCard jobId={job.id} />

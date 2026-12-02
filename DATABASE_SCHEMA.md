@@ -58,7 +58,9 @@ All primary keys are UUIDs. `created_at` / `updated_at` are set by the database.
 | title | VARCHAR(300) | no |  |
 | content | TEXT | yes |  |
 | storage_path | VARCHAR(500) | yes |  |
-| generated_by | VARCHAR(40) | yes |  |
+| generated_by | VARCHAR(40) | yes | template or claude |
+| profile_id | UUID | yes | FK → candidate_profiles.id (SET NULL) |
+| meta | JSONB | no | Warnings, placeholders, matched and missing skills, edited flag |
 | created_at | DATETIME | no |  |
 | updated_at | DATETIME | no |  |
 
