@@ -62,6 +62,7 @@ export default function OverviewPage() {
   const j = s?.jobs;
   const me = s?.me;
   const noJobs = s && j?.total === 0;
+  const { user } = useUser();
 
   return (
     <>
@@ -69,7 +70,9 @@ export default function OverviewPage() {
       {error && <Card className="mb-6 p-4 text-sm text-danger">Couldn&apos;t load dashboard figures: {error.message}</Card>}
       {noJobs && (
         <Card className="mb-6 border-primary/30 bg-primary-soft/40 p-4 text-sm">
-          No jobs have been discovered yet. Job discovery is switched on when the source connectors ship (Phase 6), and this dashboard fills in automatically from then on.
+          No jobs have been collected yet. {user?.role === "admin"
+            ? <>Open <Link className="underline" href="/admin/sources">Admin &gt; Sources</Link>, turn on a source such as Himalayas and click Run now. This dashboard fills in a minute or two later.</>
+            : <>An admin needs to run discovery once from Admin &gt; Sources. This dashboard fills in automatically after that.</>}
         </Card>
       )}
 
