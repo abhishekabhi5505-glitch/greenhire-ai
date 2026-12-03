@@ -1,0 +1,30 @@
+# One container that runs the website and the API together, for Render's free plan.
+# The free plan allows one always-reachable service, and a free service can't receive traffic from another free
+# service over the private network, so both apps live here: Next.js serves the site on $PORT and forwards /api/v1
+# to the API on 127.0.0.1:8000. Built from the repository root (see render.yaml).
+
+FROM node:22-slim AS web
+WORKDIR /web
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ .
+ENV BACKEND_URL=http://127.0.0.1:8000
+# Dev packages stay: next start compiles next.config.ts with TypeScript
+RUN npm run build
+
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+RUN pip install --no-cache-dir uv==0.11.32
+COPY --from=web /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY backend/ .
+COPY --from=web /web /web
+RUN useradd -m app && mkdir -p storage/uploads && chown -R app storage && chmod +x start.sh
+ENV PATH="/app/.venv/bin:$PATH"
+EXPOSE 3000
+# start.sh drops to the "app" user, runs migrations, starts the API in the background, then the website
+ENTRYPOINT ["/app/start.sh"]
+CMD ["all"]
