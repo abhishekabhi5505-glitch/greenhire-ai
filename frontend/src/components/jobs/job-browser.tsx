@@ -173,7 +173,7 @@ export function JobBrowser({ preset = {} }: { preset?: JobPreset }) {
       {!error && data?.total === 0 && (
         <Card className="p-8 text-center text-sm text-muted">
           {facets?.total === 0
-            ? <>No jobs have been collected yet. An admin can run discovery from the <Link className="underline" href="/admin">Admin</Link> page.</>
+            ? <>No jobs have been collected yet. An admin can turn on a source and click Run now under <Link className="underline" href="/admin/sources">Admin &gt; Sources</Link>.</>
             : "No jobs match these filters. Try fewer words or clear a filter."}
         </Card>
       )}
