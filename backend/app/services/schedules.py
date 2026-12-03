@@ -151,7 +151,7 @@ def last_run(db: Session, task: ScheduledTask) -> AgentRun | None:
 
 def _lock(key: str, seconds: int) -> Redis | None:
     try:
-        r = Redis.from_url(get_settings().redis_url, socket_timeout=2)
+        r = Redis.from_url(get_settings().redis_url, socket_timeout=2, socket_connect_timeout=2)
         return r if r.set(key, "1", nx=True, ex=seconds) else None
     except RedisError:
         return None

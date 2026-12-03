@@ -28,7 +28,7 @@ def health(db: Session = Depends(get_db)) -> dict:
     except Exception as exc:  # noqa: BLE001
         checks["database"] = {"ok": False, "error": type(exc).__name__}
     try:
-        Redis.from_url(s.redis_url, socket_timeout=2).ping()
+        Redis.from_url(s.redis_url, socket_timeout=2, socket_connect_timeout=2).ping()
         checks["redis"] = {"ok": True}
     except Exception as exc:  # noqa: BLE001
         checks["redis"] = {"ok": False, "error": type(exc).__name__}

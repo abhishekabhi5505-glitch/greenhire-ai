@@ -85,7 +85,7 @@ def db_health(db: Session) -> dict:
         out["database"] = {"ok": False, "error": type(exc).__name__}
         out["tables"] = []
     try:
-        r = Redis.from_url(get_settings().redis_url, socket_timeout=2)
+        r = Redis.from_url(get_settings().redis_url, socket_timeout=2, socket_connect_timeout=2)
         info = r.info("memory")
         out["redis"] = {"ok": True, "used_memory": info.get("used_memory_human")}
     except RedisError as exc:

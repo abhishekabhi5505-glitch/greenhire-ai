@@ -15,7 +15,7 @@ _redis: Redis | None = None
 def _client() -> Redis:
     global _redis
     if _redis is None:
-        _redis = Redis.from_url(get_settings().redis_url, socket_timeout=1)
+        _redis = Redis.from_url(get_settings().redis_url, socket_timeout=1, socket_connect_timeout=2)
     return _redis
 
 
