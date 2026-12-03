@@ -48,3 +48,16 @@ def test_compose_runs_every_service():
     compose = (ROOT / "docker-compose.yml").read_text()
     for svc in ("db:", "redis:", "backend:", "worker:", "beat:", "frontend:"):
         assert f"\n  {svc}" in compose, svc
+
+
+def test_free_render_blueprint_needs_no_card():
+    # Render asks for a card for any service without "plan: free" (it defaults to the paid Starter plan)
+    import yaml
+    bp = yaml.safe_load((ROOT / "render.yaml").read_text())
+    items = bp["databases"] + bp["services"]
+    assert items and all(i.get("plan") == "free" for i in items), [(i["name"], i.get("plan")) for i in items]
+    web = next(s for s in bp["services"] if s["type"] == "web")
+    assert (ROOT / web["dockerfilePath"]).exists()
+    assert not any(s.get("disk") for s in bp["services"])  # free services can't have disks
+    paid = yaml.safe_load((ROOT / "render.paid.yaml").read_text())
+    assert {s["name"] for s in paid["services"]} >= {"greenhire-api", "greenhire-web"}

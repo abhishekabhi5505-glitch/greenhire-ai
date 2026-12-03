@@ -1,0 +1,84 @@
+# Render Blueprint, PAID always-on version (about $13 a month, needs a card). The free version is render.yaml.
+# To use this one: New > Blueprint, pick the repository, and set "Blueprint Path" to render.paid.yaml.
+# In Render: New > Blueprint > pick this repository. Render reads this file, asks for the few values marked
+# "sync: false", and creates everything below. Step-by-step guide: docs/DEPLOY_RENDER.md
+#
+# What it creates (Singapore region, closest to India):
+#   greenhire-db     Postgres 16 with pgvector          Basic 256 MB   about $6/month
+#   greenhire-redis  Key Value (Redis compatible)       Free
+#   greenhire-api    FastAPI + Celery worker and beat   Starter        about $7/month, plus $0.25/month for the 1 GB disk
+#   greenhire-web    Next.js frontend                   Free (sleeps after 15 minutes idle; Starter keeps it awake)
+
+databases:
+  - name: greenhire-db
+    databaseName: greenhire
+    user: greenhire
+    plan: basic-256mb
+    region: singapore
+    postgresMajorVersion: "16"
+    ipAllowList: []          # reachable only from your own Render services
+
+services:
+  - type: keyvalue
+    name: greenhire-redis
+    plan: free
+    region: singapore
+    ipAllowList: []          # reachable only from your own Render services
+    maxmemoryPolicy: noeviction
+
+  - type: web
+    name: greenhire-api
+    runtime: docker
+    plan: starter            # always on, so scheduled discovery and alerts run on time
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/v1/health
+    disk:
+      name: cv-uploads
+      mountPath: /app/storage/uploads
+      sizeGB: 1
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: PORT
+        value: "8000"
+      - key: RUN_WORKER_IN_WEB
+        value: "true"
+      - key: UPLOAD_DIR
+        value: /app/storage/uploads
+      - key: JWT_SECRET
+        generateValue: true  # Render makes a long random value; you never need to see it
+      - key: DATABASE_URL
+        fromDatabase:
+          name: greenhire-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: greenhire-redis
+          property: connectionString
+      # Render asks for these when you create the Blueprint
+      - key: ADMIN_EMAILS
+        sync: false          # your email, for example you@gmail.com (this account becomes the admin)
+      - key: SERPAPI_API_KEY
+        sync: false          # paste your SerpAPI key, or leave empty
+      - key: ANTHROPIC_API_KEY
+        sync: false          # optional: leave empty until you have one
+
+  - type: web
+    name: greenhire-web
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    envVars:
+      - key: PORT
+        value: "3000"
+      # The frontend forwards /api/v1 to the API over Render's private network
+      - key: BACKEND_URL
+        fromService:
+          type: web
+          name: greenhire-api
+          property: hostport

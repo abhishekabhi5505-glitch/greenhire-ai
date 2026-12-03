@@ -1,18 +1,22 @@
-# Render Blueprint: deploys all of GreenHire with one click.
-# In Render: New > Blueprint > pick this repository. Render reads this file, asks for the few values marked
-# "sync: false", and creates everything below. Step-by-step guide: docs/DEPLOY_RENDER.md
+# Render Blueprint, FREE version: no payment card needed.
+# In Render: New > Blueprint > pick this repository. Render asks for the values marked "sync: false" and creates
+# everything below. Step-by-step guide: docs/DEPLOY_RENDER.md
 #
-# What it creates (Singapore region, closest to India):
-#   greenhire-db     Postgres 16 with pgvector          Basic 256 MB   about $6/month
-#   greenhire-redis  Key Value (Redis compatible)       Free
-#   greenhire-api    FastAPI + Celery worker and beat   Starter        about $7/month, plus $0.25/month for the 1 GB disk
-#   greenhire-web    Next.js frontend                   Free (sleeps after 15 minutes idle; Starter keeps it awake)
+# What it creates (Singapore region, closest to India), all on free plans:
+#   greenhire-db     Postgres 16 with pgvector   free for 30 days, then Render deletes it unless you upgrade
+#   greenhire-redis  Key Value (Redis)           free
+#   greenhire        website and API together    free, sleeps after 15 minutes without visitors
+#
+# Limits of the free version: the site sleeps when idle (first visit takes about a minute), scheduled searches and
+# alerts don't run on their own (use "Run now"), and uploaded CV files are lost when it restarts (the skills read from
+# them stay in the database).
+# The always-on paid version is in render.paid.yaml (about $13 a month).
 
 databases:
   - name: greenhire-db
     databaseName: greenhire
     user: greenhire
-    plan: basic-256mb
+    plan: free
     region: singapore
     postgresMajorVersion: "16"
     ipAllowList: []          # reachable only from your own Render services
@@ -26,26 +30,18 @@ services:
     maxmemoryPolicy: noeviction
 
   - type: web
-    name: greenhire-api
+    name: greenhire
     runtime: docker
-    plan: starter            # always on, so scheduled discovery and alerts run on time
+    plan: free
     region: singapore
-    dockerfilePath: ./backend/Dockerfile
-    dockerContext: ./backend
+    dockerfilePath: ./deploy/Dockerfile.render-free
+    dockerContext: .
     healthCheckPath: /api/v1/health
-    disk:
-      name: cv-uploads
-      mountPath: /app/storage/uploads
-      sizeGB: 1
     envVars:
       - key: ENVIRONMENT
         value: production
-      - key: PORT
-        value: "8000"
       - key: RUN_WORKER_IN_WEB
-        value: "true"
-      - key: UPLOAD_DIR
-        value: /app/storage/uploads
+        value: "false"       # a sleeping free service can't keep a schedule; "Run now" still works
       - key: JWT_SECRET
         generateValue: true  # Render makes a long random value; you never need to see it
       - key: DATABASE_URL
@@ -64,20 +60,3 @@ services:
         sync: false          # paste your SerpAPI key, or leave empty
       - key: ANTHROPIC_API_KEY
         sync: false          # optional: leave empty until you have one
-
-  - type: web
-    name: greenhire-web
-    runtime: docker
-    plan: free
-    region: singapore
-    dockerfilePath: ./frontend/Dockerfile
-    dockerContext: ./frontend
-    envVars:
-      - key: PORT
-        value: "3000"
-      # The frontend forwards /api/v1 to the API over Render's private network
-      - key: BACKEND_URL
-        fromService:
-          type: web
-          name: greenhire-api
-          property: hostport
