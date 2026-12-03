@@ -51,7 +51,17 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
             user = None
     if user is None or not user.is_active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account not found or disabled")
+    _apply_admin_emails(db, user)
     return user
+
+
+def _apply_admin_emails(db: Session, user: User) -> None:
+    """Anyone listed in ADMIN_EMAILS is an admin, even if they signed up before the setting was added or changed."""
+    if user.role == UserRole.admin:
+        return
+    if user.email.lower() in {e.lower() for e in get_settings().admin_emails}:
+        user.role = UserRole.admin
+        db.commit()
 
 
 def require_admin(user: User = Depends(current_user)) -> User:
