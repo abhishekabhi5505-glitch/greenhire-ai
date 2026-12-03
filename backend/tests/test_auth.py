@@ -116,6 +116,17 @@ def test_admin_cannot_enable_blocked_source(client, monkeypatch):
     assert res.status_code == 409
 
 
+def test_admin_emails_added_after_signup_still_make_an_admin(client, monkeypatch):
+    # Someone who registered before their email was put in ADMIN_EMAILS becomes admin on their next request
+    from app.core.config import get_settings
+    email, r = register(client)
+    assert r.json()["user"]["role"] == "user"
+    assert client.get("/api/v1/admin/overview", headers=bearer(r)).status_code == 403
+    monkeypatch.setattr(get_settings(), "admin_emails", [email.upper()])
+    assert client.get("/api/v1/auth/me", headers=bearer(r)).json()["role"] == "admin"
+    assert client.get("/api/v1/admin/overview", headers=bearer(r)).status_code == 200
+
+
 def test_delete_account_removes_user(client):
     email, r = register(client)
     h = bearer(r)
