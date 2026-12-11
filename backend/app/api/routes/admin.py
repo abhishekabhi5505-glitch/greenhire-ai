@@ -10,11 +10,11 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_admin
 from app.core.rate_limit import hit
-from app.db.session import SessionLocal, get_db
+from app.db.session import get_db
 from app.models import AgentRun, Application, AuditLog, CandidateProfile, Job, User
 from app.models.enums import UserRole
 from app.services import admin as svc
-from app.services import ai_settings, integrations
+from app.services import ai_settings, deferred, integrations
 from app.services.audit import audit
 from app.services.notify import send_email
 
@@ -247,11 +247,6 @@ class ReprocessIn(BaseModel):
     steps: list[Literal["classify", "eligibility", "dedupe", "verify"]] = Field(min_length=1, max_length=4)
 
 
-def _reprocess_bg(steps: list[str], user_id) -> None:
-    with SessionLocal() as db:
-        svc.reprocess(db, steps, user_id)
-
-
 @router.post("/jobs/reprocess", status_code=202)
 def reprocess(body: ReprocessIn, request: Request, background: BackgroundTasks, admin: User = Depends(require_admin),
               db: Session = Depends(get_db)) -> dict:
@@ -259,7 +254,7 @@ def reprocess(body: ReprocessIn, request: Request, background: BackgroundTasks, 
     steps = list(dict.fromkeys(body.steps))
     audit(db, "admin.jobs_reprocessed", admin.id, request, entity_type="job", steps=steps)
     db.commit()
-    background.add_task(_reprocess_bg, steps, admin.id)
+    deferred.defer(background, "reprocess", steps=steps, user_id=str(admin.id))
     return {"started": steps, "note": "Each step shows up in Agent runs when it finishes."}
 
 

@@ -2,7 +2,17 @@ import uuid
 from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import BigInteger, Boolean, DateTime, Enum, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    Enum,
+    ForeignKey,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -79,7 +89,9 @@ class CVDocument(TimestampMixin, Base):
     mime_type: Mapped[str] = mapped_column(String(120))
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64), index=True)
-    storage_path: Mapped[str] = mapped_column(String(500))
+    storage_path: Mapped[str] = mapped_column(String(500))  # a disk path, or "db:..." when kept in file_data
+    # The file itself when CV_STORAGE is database (serverless). Loaded only when read.
+    file_data: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     parse_status: Mapped[ParseStatus] = mapped_column(Enum(ParseStatus, name="parse_status"),
                                                       default=ParseStatus.pending)
     parse_method: Mapped[str | None] = mapped_column(String(30))  # rules | claude

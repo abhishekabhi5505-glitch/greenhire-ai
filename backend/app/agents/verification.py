@@ -26,6 +26,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.agents.runtime import agent_run
+from app.core import budget
 from app.integrations import http as http_mod
 from app.models import Job, JobSource, JobVerification
 from app.models.enums import SourceKind, VerificationStatus
@@ -168,10 +169,13 @@ def run(db: Session, trigger: str = "manual", user_id=None, job_ids: list | None
         counts: dict[str, int] = {}
         with http_mod.client() as http:
             for job in jobs:
+                if budget.expired(15):
+                    r.warnings = [*r.warnings, "Stopped at the time limit; unchecked jobs go first next run"]
+                    break
                 rec = verify(db, job, http)
                 key = "not_checked" if rec.method == "skipped" or rec.error else rec.result_status.value
                 counts[key] = counts.get(key, 0) + 1
                 r.items_processed += 1
         r.output_summary = counts
-        out = {**counts, "checked": len(jobs), "run_id": str(r.id)}
+        out = {**counts, "checked": r.items_processed, "run_id": str(r.id)}
     return out

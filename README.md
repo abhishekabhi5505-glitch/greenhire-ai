@@ -111,4 +111,4 @@ Log in with an account listed in `ADMIN_EMAILS`, open **Admin**, then **Sources*
 
 ## Docs
 
-[ARCHITECTURE.md](ARCHITECTURE.md) · [Acceptance and test results](docs/ACCEPTANCE.md) · [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [Put it online with Render](docs/DEPLOY_RENDER.md) · [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+[ARCHITECTURE.md](ARCHITECTURE.md) · [Acceptance and test results](docs/ACCEPTANCE.md) · [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [Put it online free and serverless](docs/DEPLOY_SERVERLESS.md) · [Put it online with Render](docs/DEPLOY_RENDER.md) · [Implementation plan](docs/IMPLEMENTATION_PLAN.md)

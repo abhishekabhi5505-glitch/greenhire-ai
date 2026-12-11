@@ -11,11 +11,11 @@ from app.agents.assistant import load_profile
 from app.agents.specialist import classify
 from app.api.deps import current_user, require_admin
 from app.core.rate_limit import hit
-from app.db.session import SessionLocal, get_db
+from app.db.session import get_db
 from app.integrations.catalog import SOURCES_BY_KEY
 from app.models import CandidateProfile, Job, JobHistory, JobSource, JobVerification, User
 from app.models.enums import EmploymentType, ExperienceLevel, RemoteScope, VerificationStatus, WorkArrangement
-from app.services import discovery, ingest, matching
+from app.services import deferred, ingest, matching
 from app.services.audit import audit
 from app.services.boolean_query import QueryError, parse, terms
 from app.services.job_search import HIDDEN_STATUSES, open_jobs, search_page, summary
@@ -186,19 +186,13 @@ class VerifyRunIn(BaseModel):
     limit: int = 50
 
 
-def _verify_in_background(limit: int, user_id):
-    with SessionLocal() as db:
-        verification.run(db, "manual", user_id, limit=limit)
-        db.commit()
-
-
 @router.post("/verification/run", status_code=202)
 def run_verification(body: VerifyRunIn, background: BackgroundTasks, request: Request,
                      admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
     limit = max(1, min(body.limit, 500))
     audit(db, "verification.started", admin.id, request, entity_type="verification", limit=limit)
     db.commit()
-    background.add_task(_verify_in_background, limit, admin.id)
+    deferred.defer(background, "verification", limit=limit, user_id=str(admin.id))
     return {"started": True, "limit": limit,
             "note": "Checks jobs not checked in the last 3 days, oldest first. Progress appears in agent runs."}
 
@@ -218,18 +212,6 @@ class DiscoveryIn(BaseModel):
     force: bool = False
 
 
-def _run_in_background(keys: list[str], force: bool, user_id):
-    with SessionLocal() as db:
-        if keys:
-            for k in keys:
-                try:
-                    discovery.run_source(db, k, "manual", user_id, force)
-                except discovery.SourceUnavailable:
-                    pass
-        else:
-            discovery.run_all(db, "manual", user_id, force)
-
-
 @router.post("/discovery/run", status_code=202)
 def run_discovery(body: DiscoveryIn, background: BackgroundTasks, request: Request,
                   admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
@@ -239,6 +221,6 @@ def run_discovery(body: DiscoveryIn, background: BackgroundTasks, request: Reque
     audit(db, "discovery.started", admin.id, request, entity_type="discovery", sources=body.sources or "all",
           force=body.force)
     db.commit()
-    background.add_task(_run_in_background, body.sources, body.force, admin.id)
+    deferred.defer(background, "discovery", keys=body.sources, force=body.force, user_id=str(admin.id))
     return {"started": True, "sources": body.sources or "all enabled",
             "note": "Runs in the background. Progress appears in agent runs (agent=discovery)."}

@@ -9,10 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import current_user, require_admin
 from app.core.rate_limit import hit
-from app.db.session import SessionLocal, get_db
+from app.db.session import get_db
 from app.integrations.catalog import SOURCES_BY_KEY
 from app.models import Notification, SavedSearch, ScheduledTask, User
 from app.models.enums import NotificationChannel, ScheduleFrequency
+from app.services import deferred
 from app.services import schedules as svc
 from app.services.audit import audit
 from app.services.boolean_query import QueryError, parse
@@ -171,19 +172,12 @@ def delete_schedule(sid: uuid.UUID, user: User = Depends(current_user), db: Sess
     db.commit()
 
 
-def _run_in_background(sid: uuid.UUID) -> None:
-    with SessionLocal() as db:
-        t = db.get(ScheduledTask, sid)
-        if t is not None:
-            svc.run_task(db, t, "manual")
-
-
 @router.post("/schedules/{sid}/run", status_code=status.HTTP_202_ACCEPTED)
 def run_schedule_now(sid: uuid.UUID, background: BackgroundTasks, user: User = Depends(current_user),
                      db: Session = Depends(get_db)) -> dict:
     t = _own_schedule(db, user, sid)
     hit(f"schedule-run:{user.id}", 6, 3600)
-    background.add_task(_run_in_background, t.id)
+    deferred.defer(background, "schedule_run", schedule_id=str(t.id), trigger="manual")
     return {"started": True, "note": "Sources that ran recently are skipped until their minimum interval passes."}
 
 

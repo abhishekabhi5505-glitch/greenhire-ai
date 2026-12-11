@@ -1,7 +1,6 @@
 """Candidate profiles: CV parsing orchestration, applying parsed data, skills, and the demo profile."""
 import re
 from datetime import UTC, date, datetime
-from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,7 +25,7 @@ def parse_cv(db: Session, cv: CVDocument, user: User) -> CVDocument:
                    input={"cv_id": str(cv.id), "consent": user.ai_processing_consent})
     db.add(run)
     try:
-        text = cv_files.extract_text(Path(cv.storage_path))
+        text = cv_files.cv_text(cv)
     except cv_files.CVFileError as exc:
         cv.parse_status, cv.parse_error = ParseStatus.failed, str(exc)
         run.status, run.error, run.finished_at = "failed", str(exc), datetime.now(UTC)

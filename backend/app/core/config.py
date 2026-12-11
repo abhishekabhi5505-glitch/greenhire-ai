@@ -1,5 +1,6 @@
 """Application settings. Every secret comes from the environment; nothing is hardcoded."""
 import json
+import os
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -59,6 +60,25 @@ class Settings(BaseSettings):
     smtp_from: str | None = None
     resend_api_key: SecretStr | None = None
 
+    # Serverless hosting (Vercel). Off by default, so Docker and Render behave as before.
+    # serverless=true: long jobs get a time budget, run migrations on a cold start, keep CV files in the database
+    serverless: bool = False
+    # Seconds a background job may run before it stops and leaves the rest for the next run. Empty means no limit,
+    # except on serverless where it defaults to 240 (Vercel Hobby stops a function at 300 seconds)
+    task_time_budget_seconds: int | None = None
+    run_migrations_on_startup: bool | None = None  # defaults to the value of serverless
+    cv_storage: Literal["disk", "database", "auto"] = "auto"  # auto: database on serverless, disk otherwise
+    # Background jobs through Upstash QStash: it calls the API back, so each job gets its own function run
+    qstash_url: str = "https://qstash.upstash.io"
+    qstash_token: SecretStr | None = None
+    qstash_current_signing_key: SecretStr | None = None
+    qstash_next_signing_key: SecretStr | None = None
+    # Public https address of the API itself, used by QStash to call back. On Vercel it falls back to the
+    # project's production address
+    api_public_url: str | None = None
+    # A scheduler other than QStash (cron-job.org, GitHub Actions) can call /internal/cron with this bearer secret
+    cron_secret: SecretStr | None = None
+
     # Files
     upload_dir: str = "./storage/uploads"
     max_upload_mb: int = 10
@@ -92,6 +112,8 @@ class Settings(BaseSettings):
         return v
 
     def model_post_init(self, context, /) -> None:
+        if self.serverless and self.max_upload_mb > 4:
+            self.max_upload_mb = 4  # Vercel refuses request bodies over 4.5 MB
         if self.environment == "production" and self.jwt_secret.get_secret_value() in ("", "dev-only-insecure-secret-change-me-in-env",
                                                                                         "change-me"):
             raise ValueError("JWT_SECRET must be set to a strong random value in production")
@@ -99,6 +121,31 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @property
+    def time_budget(self) -> int | None:
+        if self.task_time_budget_seconds:
+            return self.task_time_budget_seconds
+        return 240 if self.serverless else None
+
+    @property
+    def migrate_on_startup(self) -> bool:
+        return self.serverless if self.run_migrations_on_startup is None else self.run_migrations_on_startup
+
+    @property
+    def cv_in_database(self) -> bool:
+        return self.cv_storage == "database" or (self.cv_storage == "auto" and self.serverless)
+
+    @property
+    def qstash_enabled(self) -> bool:
+        return bool(self.qstash_token and self.qstash_token.get_secret_value() and self.public_api_base)
+
+    @property
+    def public_api_base(self) -> str | None:
+        if self.api_public_url:
+            return self.api_public_url.rstrip("/")
+        host = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")
+        return f"https://{host}" if host else None
 
 
 @lru_cache

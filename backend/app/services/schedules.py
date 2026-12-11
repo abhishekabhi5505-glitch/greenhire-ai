@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.agents import verification
 from app.agents.assistant import load_profile
 from app.agents.runtime import agent_run
+from app.core import budget
 from app.core.config import get_settings
 from app.models import AgentRun, Application, Job, SavedSearch, ScheduledTask, User
 from app.models.enums import ApplicationStage, ScheduleFrequency
@@ -32,6 +33,8 @@ log = logging.getLogger(__name__)
 F = ScheduleFrequency
 HOURS = {F.every_3h: 3, F.every_6h: 6, F.every_12h: 12}
 MAX_SCHEDULES = 5
+# With a time budget, verification is skipped when less than this is left, so matching and alerts still happen
+VERIFY_RESERVE_SECONDS = 40
 MAX_LISTED = 5
 OPEN_STAGES = (ApplicationStage.interested, ApplicationStage.saved)
 CLOSED_STAGES = (ApplicationStage.offer_received, ApplicationStage.rejected, ApplicationStage.withdrawn)
@@ -85,6 +88,9 @@ def run_task(db: Session, task: ScheduledTask, trigger: str = "schedule", now: d
             if task.source_keys:
                 results = []
                 for key in task.source_keys:
+                    if budget.expired(discovery.SOURCE_RESERVE_SECONDS):
+                        results.append({"source": key, "skipped": True, "reason": discovery.OUT_OF_TIME})
+                        continue
                     try:
                         results.append(discovery.run_source(db, key, "schedule", task.user_id))
                     except discovery.SourceUnavailable as exc:
@@ -97,7 +103,7 @@ def run_task(db: Session, task: ScheduledTask, trigger: str = "schedule", now: d
             errors = [f"{x['source']}: {x['error']}" for x in results if x.get("error")]
             if steps["dedupe"]:
                 summary["duplicates_linked"] = ingest.dedupe_existing(db).get("duplicates_linked", 0)
-            if steps["verify"]:
+            if steps["verify"] and not budget.expired(VERIFY_RESERVE_SECONDS):
                 v = verification.run(db, "schedule", task.user_id, limit=50)
                 summary["verified"] = v.get("checked", 0)
             new_jobs = list(db.scalars(select(Job).where(
@@ -164,6 +170,8 @@ def tick(db: Session, now: datetime | None = None) -> dict:
                           .order_by(ScheduledTask.next_run_at).limit(20)))
     ran = 0
     for task in due:
+        if budget.expired(60):  # leave the rest for the next tick
+            break
         r = _lock(f"sched:{task.id}", 3600)
         if r is None:  # another worker has it, or Redis is down
             continue

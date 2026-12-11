@@ -343,6 +343,7 @@ def test_discovery_endpoint_is_admin_only(client, monkeypatch):
     email = f"admin-{uuid.uuid4().hex[:6]}@example.org"
     monkeypatch.setattr(get_settings(), "admin_emails", [email])
     _, a = register(client, email)
-    monkeypatch.setattr("app.api.routes.jobs._run_in_background", lambda *a, **k: None)
+    from app.workers import jobs
+    monkeypatch.setitem(jobs.JOBS, "discovery", lambda **k: {})
     assert client.post(f"{API}/discovery/run", json={"sources": ["nope"]}, headers=bearer(a)).status_code == 422
     assert client.post(f"{API}/discovery/run", json={"sources": ["remoteok"]}, headers=bearer(a)).status_code == 202

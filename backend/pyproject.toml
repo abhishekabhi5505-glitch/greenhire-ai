@@ -23,7 +23,7 @@ dependencies = [
     "rapidfuzz>=3.14.6",
     "redis>=8.2.0",
     "sqlalchemy>=2.0",
-    "uvicorn[standard]>=0.55.0",
+    "uvicorn>=0.55.0",  # plain: uvloop and friends add 20 MB that a serverless function cannot spare
 ]
 
 [dependency-groups]
@@ -44,3 +44,9 @@ target-version = "py312"
 
 [tool.ruff.lint]
 ignore = ["B008"]  # FastAPI's Depends() in defaults is the documented idiom
+
+[tool.uv]
+# PyMuPDF 2.x pulls in its optional layout model (onnxruntime, numpy, networkx: about 150 MB). GreenHire only reads
+# plain text from CVs, and PyMuPDF imports these lazily, so they are left out. This keeps the API small enough for
+# a Vercel function (see docs/DEPLOY_SERVERLESS.md).
+exclude-dependencies = ["pymupdf-layout", "pymupdf4llm", "onnxruntime", "numpy", "networkx"]
