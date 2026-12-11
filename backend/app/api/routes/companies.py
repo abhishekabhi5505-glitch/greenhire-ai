@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 from app.agents import company_research, recruiters
 from app.api.deps import current_user, require_admin
 from app.api.routes.jobs import _profile, _weights
-from app.db.session import SessionLocal, get_db
+from app.db.session import get_db
 from app.models import Company, Recruiter, User
 from app.services import companies as svc
+from app.services import deferred
 from app.services.audit import audit
 from app.services.job_search import summary
 
@@ -114,12 +115,6 @@ class ResearchIn(BaseModel):
     limit: int = 30
 
 
-def _research_in_background(limit: int, user_id):
-    with SessionLocal() as db:
-        company_research.run(db, "manual", user_id, limit=limit)
-        db.commit()
-
-
 @router.post("/companies/sync")
 def sync_companies(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
     """Add the watch list, link stored jobs to companies and read contacts from postings."""
@@ -135,7 +130,7 @@ def run_research(body: ResearchIn, background: BackgroundTasks, request: Request
     limit = max(1, min(body.limit, 200))
     audit(db, "companies.research_started", admin.id, request, entity_type="company", limit=limit)
     db.commit()
-    background.add_task(_research_in_background, limit, admin.id)
+    deferred.defer(background, "research", limit=limit, user_id=str(admin.id))
     return {"started": True, "limit": limit,
             "note": "Checks websites and looks for careers pages and job boards, least recently researched first."}
 

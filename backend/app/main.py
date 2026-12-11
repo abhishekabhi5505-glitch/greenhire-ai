@@ -12,6 +12,7 @@ from app.api.routes import (
     auth,
     companies,
     health,
+    internal,
     jobs,
     me,
     notifications,
@@ -30,6 +31,9 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if settings.migrate_on_startup:  # serverless: there is no start script to run them
+        from app.db.migrate import upgrade_head
+        await run_in_threadpool(upgrade_head)
     with SessionLocal() as db:
         sync_sources(db)
         from app.services.companies import sync_seed
@@ -64,6 +68,6 @@ async def unhandled_error(request: Request, exc: Exception):
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 app.include_router(health.router, prefix=settings.api_prefix)
-for r in (admin.router, agents.router, applications.router, auth.router, companies.router, jobs.router, me.router,
-          notifications.router, profiles.router, sources.router, stats.router, toolkit.router):
+for r in (admin.router, agents.router, applications.router, auth.router, companies.router, internal.router, jobs.router,
+          me.router, notifications.router, profiles.router, sources.router, stats.router, toolkit.router):
     app.include_router(r, prefix=settings.api_prefix)

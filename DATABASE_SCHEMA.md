@@ -195,7 +195,8 @@ All primary keys are UUIDs. `created_at` / `updated_at` are set by the database.
 | mime_type | VARCHAR(120) | no |  |
 | size_bytes | BIGINT | no |  |
 | sha256 | VARCHAR(64) | no | indexed |
-| storage_path | VARCHAR(500) | no |  |
+| storage_path | VARCHAR(500) | no | disk path, or `db:...` when the file is in file_data |
+| file_data | BYTEA | yes | the CV file on serverless hosting (CV_STORAGE=database); loaded only when read |
 | parse_status | VARCHAR(7) | no |  |
 | parse_method | VARCHAR(30) | yes |  |
 | parsed_text | TEXT | yes |  |

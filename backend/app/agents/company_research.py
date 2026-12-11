@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.runtime import agent_run
 from app.agents.verification import forbidden
+from app.core import budget
 from app.integrations import http as http_mod
 from app.models import Company
 from app.services.ingest import normalize_company
@@ -192,6 +193,9 @@ def run(db: Session, trigger: str = "manual", user_id=None, company_ids: list | 
         results = []
         with http_mod.client() as http:
             for c in db.scalars(q).all():
+                if budget.expired(30):
+                    r.warnings = [*r.warnings, "Stopped at the time limit; the rest go first next run"]
+                    break
                 results.append(research(db, c, http))
                 r.items_processed += 1
         summary = {"researched": len(results), "websites_confirmed": sum(1 for x in results if x["website_verified"]),

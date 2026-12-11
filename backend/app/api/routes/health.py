@@ -42,7 +42,9 @@ def health(db: Session = Depends(get_db)) -> dict:
         "supabase_auth": _configured(s.supabase_url) and _configured(s.supabase_jwt_secret),
         "email_smtp": _configured(s.smtp_host) and _configured(s.smtp_from),
         "email_resend": _configured(s.resend_api_key),
+        "background_jobs_qstash": s.qstash_enabled,
     }
     ok = all(c["ok"] for c in checks.values())
-    return {"status": "ok" if ok else "degraded", "environment": s.environment, "checks": checks,
+    return {"status": "ok" if ok else "degraded", "environment": s.environment, "serverless": s.serverless,
+            "checks": checks,
             "integrations_configured": integrations}

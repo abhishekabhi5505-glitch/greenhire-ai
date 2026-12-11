@@ -16,6 +16,7 @@ from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.main import app
 from app.models import Job, Notification, User
+from app.services.deferred import require_scheduler
 from app.services.notify import notify
 from tests.cv_samples import txt_bytes
 from tests.factories import fixture_job, fixture_source
@@ -37,7 +38,8 @@ def _routes():
         for r in getattr(getattr(inc, "original_router", None), "routes", []):
             if isinstance(r, APIRoute):
                 calls = set(_calls(r.dependant))
-                kind = "admin" if require_admin in calls else "user" if current_user in calls else "public"
+                kind = "admin" if require_admin in calls else "user" if current_user in calls else \
+                    "scheduler" if require_scheduler in calls else "public"
                 for m in r.methods - {"HEAD", "OPTIONS"}:
                     out.append((m, r.path, kind))
     return out
@@ -69,6 +71,7 @@ def test_route_inventory_is_what_we_expect():
     public = {(m, p) for m, p, k in ROUTES if k == "public"}
     assert public == PUBLIC, f"Unexpected public routes: {public - PUBLIC}"
     assert all(k == "admin" for m, p, k in ROUTES if p.startswith("/admin"))
+    assert {k for m, p, k in ROUTES if p.startswith("/internal")} == {"scheduler"}
 
 
 @pytest.mark.parametrize("method,path,kind", [r for r in ROUTES if r[2] != "public"],
@@ -92,7 +95,7 @@ def test_every_admin_route_refuses_a_normal_user(client):
 def test_every_cookie_write_needs_the_client_header(client):
     client.cookies.clear()
     register(client)  # sets the session cookie
-    writes = [(m, p) for m, p, k in ROUTES if k != "public" and m != "GET"]
+    writes = [(m, p) for m, p, k in ROUTES if k not in ("public", "scheduler") and m != "GET"]
     for m, p in writes:
         assert client.request(m, API + _fill(p)).status_code == 403, (m, p)
     client.cookies.clear()

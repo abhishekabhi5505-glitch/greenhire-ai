@@ -1,5 +1,9 @@
 # Deployment guide
 
+**Free and serverless: Vercel + Neon + Upstash.** No card and nothing running all day. The website and the API are
+two Vercel projects, Neon holds the database, and Upstash QStash replaces the Celery worker and beat. Follow
+[docs/DEPLOY_SERVERLESS.md](docs/DEPLOY_SERVERLESS.md).
+
 **Easiest path: Render.** `render.yaml` is a free Blueprint (no card: one service runs the website and API
 together). `render.paid.yaml` is the always-on version, with the worker and scheduler inside the API. Follow [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md). The rest of
 this page covers other setups.

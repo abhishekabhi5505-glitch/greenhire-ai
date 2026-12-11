@@ -144,7 +144,8 @@ async def upload_cv(request: Request, file: UploadFile = File(...), profile_id: 
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     cv = CVDocument(user_id=user.id, profile_id=profile_id, original_filename=cv_files.safe_filename(file.filename),
                     mime_type=stored.mime, size_bytes=stored.size, sha256=stored.sha256,
-                    storage_path=str(stored.path))
+                    storage_path=str(stored.path),
+                    file_data=data if cv_files.in_database(str(stored.path)) else None)
     db.add(cv)
     audit(db, "cv.uploaded", user.id, request, entity_type="cv", size=stored.size, type=stored.ext)
     db.commit()

@@ -166,7 +166,7 @@ export default function ToolkitPage() {
             onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }} />
           <Button className="w-full" disabled={uploading} onClick={() => input.current?.click()}>
             <Upload className="size-4" />{uploading ? "Uploading and parsing…" : "Upload CV"}</Button>
-          <p className="text-xs text-muted">PDF, DOCX or TXT, up to 10 MB. Files are stored privately and you can delete them any time.</p>
+          <p className="text-xs text-muted">PDF, DOCX or TXT, up to 4 MB. Files are stored privately and you can delete them any time.</p>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           {cvs?.length === 0 && <p className="text-sm text-muted">No CVs yet.</p>}
           <ul className="space-y-1.5">

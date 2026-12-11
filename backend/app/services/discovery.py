@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.runtime import agent_run
+from app.core import budget
 from app.integrations import http as http_mod
 from app.integrations.catalog import SOURCES_BY_KEY, SourceSpec
 from app.integrations.sources.base import CLIMATE_QUERIES, Connector, ConnectorError, NotConfigured
@@ -23,6 +24,9 @@ QUERIES: dict[str, list[str]] = {
     "tavily": ["carbon analyst", "MRV", "ESG analyst"],
 }
 SEARCH_QUERIES = ["carbon", "climate", "sustainability"]
+# With a time budget (serverless), a new source is only started when at least this many seconds are left
+SOURCE_RESERVE_SECONDS = 45
+OUT_OF_TIME = "Not run: this run used its time limit. It goes first next time."
 
 
 class SourceUnavailable(Exception):
@@ -72,6 +76,7 @@ def run_source(db: Session, key: str, trigger: str = "manual", user_id=None, for
     with agent_run(db, "discovery", trigger, user_id, {"source": key, "force": force}) as run:
         keep_all = spec.kind == SourceKind.ats
         connector = None
+        stopped_early = False
         try:
             with http_mod.client() as client:
                 config = dict(row.config or {})
@@ -79,6 +84,10 @@ def run_source(db: Session, key: str, trigger: str = "manual", user_id=None, for
                     config["boards"] = [*config.get("boards", []), *company_boards(db)]
                 connector = make_connector(spec, client, config)
                 for raw in connector.fetch(queries_for(spec, row)):
+                    if budget.expired():
+                        stopped_early = True
+                        run.warnings = [*run.warnings, "Stopped early at the time limit; the rest comes next run"]
+                        break
                     try:
                         with db.begin_nested():
                             counts[ingest.ingest(db, row, raw,
@@ -88,7 +97,9 @@ def run_source(db: Session, key: str, trigger: str = "manual", user_id=None, for
                         run.warnings = [*run.warnings, f"Skipped a record: {type(exc).__name__}"][:20]
         except (ConnectorError, NotConfigured) as exc:
             run.error = str(exc)[:2000]
-        if connector is not None and not run.error and getattr(connector, "complete_companies", None):
+        # A board list is only complete when the whole fetch finished
+        if connector is not None and not run.error and not stopped_early \
+                and getattr(connector, "complete_companies", None):
             counts["no_longer_listed"] = mark_unlisted(db, row, connector.complete_companies, now)
         run.items_processed = sum(counts.values())
         run.output_summary = {"source": key, **counts, "requests": connector.requests if connector else 0}
@@ -104,6 +115,8 @@ def run_source(db: Session, key: str, trigger: str = "manual", user_id=None, for
             row.jobs_found_total = (row.jobs_found_total or 0) + counts["created"]
         row.status, row.status_reason = resolve_status(spec, row.consecutive_failures)
         result = {"source": key, "skipped": False, "run_id": str(run.id), "error": run.error, **counts}
+        if stopped_early:
+            result["stopped_early"] = True
     return result
 
 
@@ -136,12 +149,16 @@ def mark_unlisted(db: Session, source: JobSource, companies: list[str], run_star
 
 def run_all(db: Session, trigger: str = "manual", user_id=None, force: bool = False,
             kinds: tuple[SourceKind, ...] | None = None) -> list[dict]:
+    # Least recently run first, so when a time limit cuts a run short the sources it missed go first next time
     rows = db.scalars(select(JobSource).where(JobSource.enabled.is_(True), JobSource.status.in_(USABLE))
-                      .order_by(JobSource.key)).all()
+                      .order_by(JobSource.last_run_at.asc().nulls_first(), JobSource.key)).all()
     out = []
     for row in rows:
         spec = SOURCES_BY_KEY.get(row.key)
         if spec is None or (kinds and spec.kind not in kinds):
+            continue
+        if budget.expired(SOURCE_RESERVE_SECONDS):
+            out.append({"source": row.key, "skipped": True, "reason": OUT_OF_TIME})
             continue
         try:
             out.append(run_source(db, row.key, trigger, user_id, force))
